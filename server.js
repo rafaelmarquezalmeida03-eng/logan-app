@@ -26,6 +26,17 @@ const money = (n) => { n = Number(n); return '$' + (Number.isInteger(n) ? n : n.
 const baseUrl = (req) => BASE_URL || (req ? `${req.protocol}://${req.get('host')}` : '');
 const tipToken = (id) => hmac('tip:' + id).slice(0, 20);
 const icsToken = (id) => hmac('ics:' + id).slice(0, 20);
+const manageToken = (id) => hmac('manage:' + id).slice(0, 20);
+const manageUrl = (id, req) => `${baseUrl(req)}/r/${id}?t=${manageToken(id)}`;
+// telefone no formato do Twilio: +1XXXXXXXXXX
+function e164(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (String(p).trim().startsWith('+')) return '+' + d;
+  if (d.length === 10) return '+1' + d;
+  if (d.length === 11 && d[0] === '1') return '+' + d;
+  return '+' + d;
+}
 const calendarToken = () => env.CALENDAR_TOKEN || hmac('calendar').slice(0, 24);
 const adminCookieValue = () => hmac('admin-session');
 
@@ -132,14 +143,28 @@ function verifyQuote(token) {
 }
 
 // ---------- SMS (Twilio) ----------
+// Envia SMS e devolve o resultado (para o botão "Testar SMS" do painel)
 async function sendSms(to, body) {
-  if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM || !to) { console.warn('SMS não configurado'); return; }
-  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
-    method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(env.TWILIO_ACCOUNT_SID + ':' + env.TWILIO_AUTH_TOKEN).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ From: env.TWILIO_FROM, To: to, Body: body }),
-  });
-  if (!r.ok) console.error('Twilio erro', r.status, await r.text());
+  const sid = (env.TWILIO_ACCOUNT_SID || '').trim(), tok = (env.TWILIO_AUTH_TOKEN || '').trim();
+  const from = e164(env.TWILIO_FROM), dest = e164(to);
+  if (!sid || !tok || !from || !dest) {
+    const msg = 'SMS não configurado (falta TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM ou o telefone de destino)';
+    console.warn(msg); return { ok: false, error: msg };
+  }
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(sid + ':' + tok).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ From: from, To: dest, Body: body }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.error('Twilio erro', r.status, j.code, j.message);
+      return { ok: false, error: `Twilio ${r.status} · código ${j.code || '?'} · ${j.message || ''}`, code: j.code };
+    }
+    console.log('SMS enviado', dest.slice(0, 5) + '…', j.sid, j.status);
+    return { ok: true, sid: j.sid, status: j.status };
+  } catch (e) { console.error('Twilio falhou', e.message); return { ok: false, error: e.message }; }
 }
 const vehLabel = (v) => (v === 'xl' ? 'XL' : 'Comfort');
 const routeLabel = (m, lang) => {
@@ -163,17 +188,39 @@ async function notifyOwner(pi) {
   ];
   if (m.notes) lines.push('Obs: ' + m.notes);
   if (BASE_URL) lines.push(BASE_URL + '/admin');
-  await sendSms(env.OWNER_PHONE, lines.join('\n'));
+  return sendSms(env.OWNER_PHONE, lines.join('\n'));
 }
 
-async function handlePaid(piId) {
+// SMS de confirmação para o cliente, com o link para ver ou cancelar
+function notifyClient(pi, req) {
+  const m = pi.metadata;
+  const when = fmtWhen(new Date(m.pickup_utc), m.lang);
+  const body = m.lang === 'pt'
+    ? `${C.businessName}: reserva confirmada! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}. Total ${money(m.total)} (sinal ${money(m.deposit)} pago). Ver ou cancelar: ${manageUrl(pi.id, req)}`
+    : `${C.businessName}: you're booked! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'en')}. Total ${money(m.total)} (deposit ${money(m.deposit)} paid). View or cancel: ${manageUrl(pi.id, req)}`;
+  return sendSms(m.phone, body);
+}
+
+async function handlePaid(piId, req) {
   let pi = await stripe.paymentIntents.retrieve(piId);
   const m = pi.metadata || {};
   if (pi.status !== 'succeeded' || m.app !== 'logan' || m.kind !== 'deposit') return pi;
   if (m.notified === '1') return pi;
   pi = await stripe.paymentIntents.update(pi.id, { metadata: { notified: '1' } });
   try { await notifyOwner(pi); } catch (e) { console.error(e); }
+  try { await notifyClient(pi, req); } catch (e) { console.error(e); }
   return pi;
+}
+
+// Cancelamento (usado pelo cliente e pelo painel). Devolve o sinal se faltar 48h ou mais.
+async function cancelBooking(pi, by) {
+  const m = pi.metadata;
+  if (m.status !== 'booked') return { pi, refunded: m.refunded === 'yes', already: true };
+  const hours = (new Date(m.pickup_utc) - Date.now()) / 36e5;
+  let refunded = 'no';
+  if (hours >= C.booking.refundHours) { await stripe.refunds.create({ payment_intent: pi.id }); refunded = 'yes'; }
+  const upd = await stripe.paymentIntents.update(pi.id, { metadata: { status: 'cancelled', refunded, cancelled_by: by, cancelled_at: new Date().toISOString() } });
+  return { pi: upd, refunded: refunded === 'yes' };
 }
 
 async function listBookings() {
@@ -360,8 +407,20 @@ app.post('/api/book', rateLimit, async (req, res) => {
 
 // ---------- páginas do servidor ----------
 const T = {
-  en: { booked: "You're booked.", booked_p: 'A confirmation receipt was sent to your email. We will text you before pickup.', when: 'Pickup', route: 'Trip', car: 'Car', total: 'Ride total', dep: 'Deposit paid', bal: 'Balance after ride', pay: 'Balance payment', addcal: 'Add to my calendar', policy: 'Free cancellation (deposit refunded) up to 48 hours before pickup. After that, the deposit is non-refundable.', home: 'Back to home', notpaid: 'Payment not completed', notpaid_p: 'Nothing was charged. You can try again.', tip_h: 'Thank you for riding with us', tip_p: 'Add a tip for your driver — it goes straight to the card on file.', tip_custom: 'Other amount', tip_send: 'Send tip', tip_thanks: 'Thank you so much! 🙏', tip_thanks_p: 'Your tip was received.', tip_none: 'This link is not valid.', promo_h: 'Vanessa Marquez Photography', promo_p: 'Portraits, families and events — captured beautifully.', promo_cta: 'See her work on Instagram', methods: { card: 'Card (charged automatically)', cash: 'Cash', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
-  pt: { booked: 'Reserva confirmada.', booked_p: 'O recibo foi enviado para o seu e-mail. Mandaremos mensagem antes da viagem.', when: 'Horário', route: 'Viagem', car: 'Carro', total: 'Total da corrida', dep: 'Sinal pago', bal: 'Restante após a corrida', pay: 'Pagamento do restante', addcal: 'Adicionar à minha agenda', policy: 'Cancelamento com devolução do sinal até 48 horas antes. Depois disso, o sinal não é devolvido.', home: 'Voltar ao início', notpaid: 'Pagamento não concluído', notpaid_p: 'Nada foi cobrado. Você pode tentar de novo.', tip_h: 'Obrigado por viajar com a gente', tip_p: 'Deixe uma gorjeta para o motorista — vai direto no cartão cadastrado.', tip_custom: 'Outro valor', tip_send: 'Enviar gorjeta', tip_thanks: 'Muito obrigado! 🙏', tip_thanks_p: 'Sua gorjeta foi recebida.', tip_none: 'Este link não é válido.', promo_h: 'Vanessa Marquez Photography', promo_p: 'Retratos, famílias e eventos — registrados com carinho.', promo_cta: 'Veja o trabalho dela no Instagram', methods: { card: 'Cartão (cobrado automaticamente)', cash: 'Dinheiro', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
+  en: { booked: "You're booked.", booked_p: 'A confirmation receipt was sent to your email. We will text you before pickup.', when: 'Pickup', route: 'Trip', car: 'Car', total: 'Ride total', dep: 'Deposit paid', bal: 'Balance after ride', pay: 'Balance payment', addcal: 'Add to my calendar', policy: 'Free cancellation (deposit refunded) up to 48 hours before pickup. After that, the deposit is non-refundable.', home: 'Back to home', notpaid: 'Payment not completed', notpaid_p: 'Nothing was charged. You can try again.', tip_h: 'Thank you for riding with us', tip_p: 'Add a tip for your driver — it goes straight to the card on file.', tip_custom: 'Other amount', tip_send: 'Send tip', tip_thanks: 'Thank you so much! 🙏', tip_thanks_p: 'Your tip was received.', tip_none: 'This link is not valid.', promo_h: 'Vanessa Marquez Photography', promo_p: 'Portraits, families and events — captured beautifully.', promo_cta: 'See her work on Instagram', manage: 'View or cancel my booking', keep: 'We also texted you a link to view or cancel this booking anytime.',
+    m_title: 'Your booking', m_status: 'Status', st_booked: 'Confirmed', st_completed: 'Completed', st_cancelled: 'Cancelled',
+    m_refund_yes: 'You are cancelling {h} hours before pickup, so your deposit of {d} will be refunded to your card (it may take 5–10 days to appear).',
+    m_refund_no: 'Pickup is less than 48 hours away, so the deposit of {d} is non-refundable under the booking policy.',
+    m_cancel: 'Cancel my booking', m_confirm: 'Are you sure you want to cancel this ride?', m_past: 'This ride time has already passed and can no longer be cancelled online.',
+    m_done_ref: 'Your booking was cancelled and your deposit of {d} is being refunded.', m_done_no: 'Your booking was cancelled. The deposit was not refunded (less than 48 hours before pickup).',
+    m_help: 'Need to change the time or your flight was delayed? Text us at {p}.', methods: { card: 'Card (charged automatically)', cash: 'Cash', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
+  pt: { booked: 'Reserva confirmada.', booked_p: 'O recibo foi enviado para o seu e-mail. Mandaremos mensagem antes da viagem.', when: 'Horário', route: 'Viagem', car: 'Carro', total: 'Total da corrida', dep: 'Sinal pago', bal: 'Restante após a corrida', pay: 'Pagamento do restante', addcal: 'Adicionar à minha agenda', policy: 'Cancelamento com devolução do sinal até 48 horas antes. Depois disso, o sinal não é devolvido.', home: 'Voltar ao início', notpaid: 'Pagamento não concluído', notpaid_p: 'Nada foi cobrado. Você pode tentar de novo.', tip_h: 'Obrigado por viajar com a gente', tip_p: 'Deixe uma gorjeta para o motorista — vai direto no cartão cadastrado.', tip_custom: 'Outro valor', tip_send: 'Enviar gorjeta', tip_thanks: 'Muito obrigado! 🙏', tip_thanks_p: 'Sua gorjeta foi recebida.', tip_none: 'Este link não é válido.', promo_h: 'Vanessa Marquez Photography', promo_p: 'Retratos, famílias e eventos — registrados com carinho.', promo_cta: 'Veja o trabalho dela no Instagram', manage: 'Ver ou cancelar minha reserva', keep: 'Também mandamos por SMS um link para ver ou cancelar esta reserva quando quiser.',
+    m_title: 'Sua reserva', m_status: 'Situação', st_booked: 'Confirmada', st_completed: 'Finalizada', st_cancelled: 'Cancelada',
+    m_refund_yes: 'Você está cancelando {h} horas antes do embarque, então o sinal de {d} será devolvido no seu cartão (pode levar de 5 a 10 dias para aparecer).',
+    m_refund_no: 'Faltam menos de 48 horas para o embarque, então o sinal de {d} não é devolvido, conforme a política de reserva.',
+    m_cancel: 'Cancelar minha reserva', m_confirm: 'Tem certeza de que quer cancelar esta corrida?', m_past: 'O horário desta corrida já passou e ela não pode mais ser cancelada pelo site.',
+    m_done_ref: 'Sua reserva foi cancelada e o sinal de {d} está sendo devolvido.', m_done_no: 'Sua reserva foi cancelada. O sinal não foi devolvido (menos de 48 horas antes do embarque).',
+    m_help: 'Precisa mudar o horário ou o voo atrasou? Mande mensagem para {p}.', methods: { card: 'Cartão (cobrado automaticamente)', cash: 'Dinheiro', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
 };
 
 const CSS = `:root{--bg:#0b0d10;--panel:#12161b;--panel2:#171c22;--line:rgba(255,255,255,.09);--text:#f4f0e8;--muted:#a39f96;--gold:#c9a96e;--gold2:#e8d3a2;--ok:#7fc79a;--bad:#e0867a}
@@ -399,7 +458,7 @@ app.get('/booked', async (req, res) => {
     if (!s.metadata || s.metadata.app !== 'logan' || s.payment_status !== 'paid') {
       return res.send(page('Payment', `<h1>${T.en.notpaid}</h1><p class="muted">${T.en.notpaid_p}</p><a class="btn" href="/">${T.en.home}</a>`));
     }
-    const pi = await handlePaid(s.payment_intent);
+    const pi = await handlePaid(s.payment_intent, req);
     const m = pi.metadata; const t = T[m.lang] || T.en;
     const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
     res.send(page(t.booked, `<h1>${t.booked}</h1><p class="muted">${t.booked_p}</p>
@@ -411,9 +470,63 @@ app.get('/booked', async (req, res) => {
 <div class="row"><span>${t.dep}</span><span class="ok">${money(m.deposit)} ✓</span></div>
 <div class="row"><span>${t.bal}</span><span>${money(bal)}</span></div>
 <div class="row"><span>${t.pay}</span><span>${esc(t.methods[m.balance_method] || '')}</span></div>
-<div class="actions"><a class="btn" href="/booking/${pi.id}.ics?t=${icsToken(pi.id)}">${t.addcal}</a><a class="btn ghost" href="/">${t.home}</a></div>
-<p class="muted" style="font-size:13px;margin-top:16px">${t.policy}</p></div>${promoCard(t)}`, m.lang));
+<div class="actions"><a class="btn" href="/booking/${pi.id}.ics?t=${icsToken(pi.id)}">${t.addcal}</a><a class="btn ghost" href="${manageUrl(pi.id, req)}">${t.manage}</a></div>
+<p class="muted" style="font-size:13px;margin-top:16px">${t.policy} ${t.keep}</p></div>${promoCard(t)}`, m.lang));
   } catch (e) { console.error(e.message); res.status(400).send(page('Error', `<h1>${T.en.notpaid}</h1><a class="btn" href="/">${T.en.home}</a>`)); }
+});
+
+// Página do cliente: ver ou cancelar a reserva (link enviado por SMS)
+app.get('/r/:id', async (req, res) => {
+  try {
+    if (!stripe || req.query.t !== manageToken(req.params.id)) throw new Error('bad token');
+    const pi = await stripe.paymentIntents.retrieve(req.params.id);
+    const m = pi.metadata || {};
+    if (m.app !== 'logan' || m.kind !== 'deposit') throw new Error('not a booking');
+    const t = T[m.lang] || T.en;
+    const when = new Date(m.pickup_utc);
+    const hours = (when - Date.now()) / 36e5;
+    const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
+    const stLabel = { booked: t.st_booked, completed: t.st_completed, cancelled: t.st_cancelled }[m.status] || m.status;
+    let box = '';
+    if (req.query.done) {
+      box = `<div class="card"><p class="${m.refunded === 'yes' ? 'ok' : 'muted'}" style="margin:0">${esc((m.refunded === 'yes' ? t.m_done_ref : t.m_done_no).replace('{d}', money(m.deposit)))}</p></div>`;
+    } else if (m.status === 'booked' && hours > 0) {
+      const refund = hours >= C.booking.refundHours;
+      const info = (refund ? t.m_refund_yes : t.m_refund_no).replace('{h}', Math.floor(hours)).replace('{d}', money(m.deposit));
+      box = `<div class="card"><p class="muted" style="margin-top:0">${esc(info)}</p>
+<form method="post" action="/r/${esc(pi.id)}/cancel" onsubmit="return confirm(${esc(JSON.stringify(t.m_confirm))})"><input type="hidden" name="t" value="${esc(req.query.t)}">
+<button class="btn red" type="submit">${esc(t.m_cancel)}</button></form></div>`;
+    } else if (m.status === 'booked') {
+      box = `<div class="card"><p class="muted" style="margin:0">${esc(t.m_past)}</p></div>`;
+    }
+    const help = C.publicPhone ? `<p class="muted" style="font-size:14px;margin-top:18px">${esc(t.m_help).replace('{p}', `<a href="sms:${esc(C.publicPhone)}">${esc(C.publicPhone)}</a>`)}</p>` : '';
+    res.send(page(t.m_title, `<h1>${t.m_title}</h1>
+<div class="card">
+<div class="row"><span>${t.m_status}</span><span><span class="badge b-${esc(m.status)}">${esc(stLabel)}</span></span></div>
+<div class="row"><span>${t.when}</span><span>${esc(fmtWhen(when, m.lang))}</span></div>
+<div class="row"><span>${t.route}</span><span>${esc(m.direction === 'to' ? m.address + ' → Logan (BOS)' : 'Logan (BOS) → ' + m.address)}</span></div>
+<div class="row"><span>${t.car}</span><span>${vehLabel(m.vehicle)} · ${esc(m.pax)} pax</span></div>
+<div class="row"><span>${t.total}</span><span>${money(m.total)}</span></div>
+<div class="row"><span>${t.dep}</span><span>${money(m.deposit)}${m.refunded === 'yes' ? ' ↩︎' : ' ✓'}</span></div>
+${m.status === 'booked' ? `<div class="row"><span>${t.bal}</span><span>${money(bal)}</span></div>` : ''}
+${m.status === 'booked' ? `<div class="actions"><a class="btn ghost" href="/booking/${pi.id}.ics?t=${icsToken(pi.id)}">${t.addcal}</a></div>` : ''}
+</div>${box}${help}${promoCard(t)}`, m.lang));
+  } catch (e) { res.status(404).send(page('Booking', `<h1>${T.en.tip_none}</h1><a class="btn" href="/">${T.en.home}</a>`)); }
+});
+
+app.post('/r/:id/cancel', async (req, res) => {
+  const id = req.params.id; const tok = String(req.body.t || '');
+  if (!stripe || tok !== manageToken(id)) return res.status(404).end();
+  try {
+    let pi = await stripe.paymentIntents.retrieve(id);
+    const m = pi.metadata || {};
+    if (m.app !== 'logan' || m.kind !== 'deposit' || m.status !== 'booked' || new Date(m.pickup_utc) < Date.now()) return res.redirect(`/r/${id}?t=${tok}`);
+    const r = await cancelBooking(pi, 'client');
+    pi = r.pi;
+    const when = fmtWhen(new Date(m.pickup_utc), 'pt');
+    sendSms(env.OWNER_PHONE, `❌ CANCELAMENTO pelo cliente\n${m.name} · ${m.phone}\n${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}\n${when}\nSinal ${money(m.deposit)}: ${r.refunded ? 'DEVOLVIDO' : 'fica com você (menos de 48h)'}`).catch(() => {});
+    res.redirect(`/r/${id}?t=${tok}&done=1`);
+  } catch (e) { console.error('cancel', e.message); res.redirect(`/r/${id}?t=${tok}`); }
 });
 
 // Arquivo de agenda para o cliente
@@ -528,16 +641,35 @@ app.get('/admin', async (req, res) => {
 <div class="row"><span>Detalhes</span><span>${esc(m.pax)} pass. · ${esc(m.bags)} malas${m.flight ? ' · Voo ' + esc(m.flight) : ''}${m.terminal ? ' · Term. ' + esc(m.terminal) : ''}</span></div>
 ${m.notes ? `<div class="row"><span>Obs.</span><span>${esc(m.notes)}</span></div>` : ''}
 <div class="row"><span>Valores</span><span>Total ${money(m.total)} · Sinal ${money(m.deposit)} ✓ · Restante ${money(bal)}${m.balance_paid ? ' (' + esc(METHOD[m.balance_paid] || m.balance_paid) + ' ✓)' : ''}</span></div>
-${m.status === 'cancelled' ? `<p class="muted">Sinal ${m.refunded === 'yes' ? 'devolvido' : 'mantido (cancelou com menos de 48h)'}.</p>` : ''}${actions}</div>`;
+${m.status === 'cancelled' ? `<p class="muted">Cancelada ${m.cancelled_by === 'client' ? 'pelo cliente' : 'por você'}. Sinal ${m.refunded === 'yes' ? 'devolvido' : 'mantido (cancelou com menos de 48h)'}.</p>` : ''}${actions}</div>`;
     };
     const upcoming = list.filter((p) => p.metadata.status === 'booked');
     const past = list.filter((p) => p.metadata.status !== 'booked').reverse().slice(0, 30);
     const msg = req.query.err ? `<p class="err">${esc(req.query.err)}</p>` : '';
     res.send(page('Painel', `<h1>Painel do motorista</h1>${msg}
+<div class="card"><strong>📱 Teste de SMS</strong><p class="muted" style="font-size:14px">Manda uma mensagem de teste para o seu celular (${esc(e164(env.OWNER_PHONE) || 'OWNER_PHONE não configurado')}) e mostra o resultado na tela.</p><form method="post" action="/admin/sms-test"><button class="btn small" type="submit">Testar SMS</button></form></div>
 <div class="card"><strong>📅 Agenda no iPhone</strong><p class="muted" style="font-size:14px">Ajustes → Calendário → Contas → Adicionar Conta → Outra → <em>Adicionar Calendário Assinado</em> e cole o link abaixo (faça só uma vez).</p><input readonly value="${esc(calUrl)}" onclick="this.select()"></div>
 <h2 style="margin-top:30px">Próximas corridas (${upcoming.length})</h2>${upcoming.map(card).join('') || '<p class="muted">Nenhuma corrida agendada.</p>'}
 <h2 style="margin-top:30px">Histórico</h2>${past.map(card).join('') || '<p class="muted">Nada ainda.</p>'}`, 'pt'));
   } catch (e) { console.error(e.message); res.status(500).send(page('Erro', `<h1>Erro ao carregar</h1><p class="muted">${esc(e.message)}</p>`, 'pt')); }
+});
+
+const SMS_HELP = {
+  21608: 'A conta do Twilio ainda é de teste e esse número não foi confirmado no Twilio. No teste, o Twilio só manda SMS para números confirmados em "Verified Caller IDs".',
+  21211: 'O número de destino está num formato inválido. Confira o OWNER_PHONE no Render (exemplo: +15083322111).',
+  21606: 'O número TWILIO_FROM não pertence à sua conta do Twilio. Confira o número no Twilio (Phone Numbers → Active numbers).',
+  21212: 'O número TWILIO_FROM está num formato inválido. Use assim: +17372583478.',
+  20003: 'O TWILIO_ACCOUNT_SID ou o TWILIO_AUTH_TOKEN está errado. Copie de novo os dois no Twilio e cole no Render.',
+  30034: 'As operadoras dos EUA bloquearam porque o número do Twilio ainda não foi registrado (registro A2P 10DLC). É preciso fazer o registro no Twilio.',
+  30032: 'O número toll-free do Twilio ainda não foi verificado. É preciso fazer a verificação no Twilio.',
+};
+app.post('/admin/sms-test', async (req, res) => {
+  if (!isAdmin(req)) return res.redirect('/admin');
+  const r = await sendSms(env.OWNER_PHONE, `✅ Teste do site ${C.businessName}: o SMS está funcionando!`);
+  const box = r.ok
+    ? `<div class="card"><h2 class="ok">Enviado ✓</h2><p class="muted">O Twilio aceitou a mensagem (situação: ${esc(r.status)}). Ela deve chegar no seu celular em alguns segundos. Se não chegar em 2 minutos, abra o Twilio em Monitor → Logs → Messaging para ver o motivo.</p></div>`
+    : `<div class="card"><h2 style="color:var(--bad)">Não foi enviado ✗</h2><p><strong>Motivo técnico:</strong> ${esc(r.error)}</p>${SMS_HELP[r.code] ? `<p class="muted">${esc(SMS_HELP[r.code])}</p>` : ''}<p class="muted" style="font-size:14px">Mande uma foto desta tela para o Claude.</p></div>`;
+  res.send(page('Teste de SMS', `<h1>Teste de SMS</h1>${box}<div class="actions"><a class="btn ghost" href="/admin">Voltar ao painel</a></div>`, 'pt'));
 });
 
 app.post('/admin/finish', async (req, res) => {
@@ -563,10 +695,7 @@ app.post('/admin/cancel', async (req, res) => {
     const pi = await stripe.paymentIntents.retrieve(String(req.body.id));
     const m = pi.metadata;
     if (m.status !== 'booked') return res.redirect('/admin');
-    const hours = (new Date(m.pickup_utc) - Date.now()) / 36e5;
-    let refunded = 'no';
-    if (hours >= C.booking.refundHours) { await stripe.refunds.create({ payment_intent: pi.id }); refunded = 'yes'; }
-    await stripe.paymentIntents.update(pi.id, { metadata: { status: 'cancelled', refunded, cancelled_at: new Date().toISOString() } });
+    await cancelBooking(pi, 'driver');
     res.redirect('/admin');
   } catch (e) { res.redirect('/admin?err=' + encodeURIComponent(e.message)); }
 });
