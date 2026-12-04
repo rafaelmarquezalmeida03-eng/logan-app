@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{NAME}} · Private rides to & from Boston Logan</title>
+<meta name="description" content="Private Comfort and XL rides to and from Boston Logan Airport. Fixed upfront price, booked in advance.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d10;--panel:#12161b;--panel2:#171c22;--field:#0e1115;
+  --line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);
+  --text:#f4f0e8;--muted:#a39f96;--faint:#6f6c66;
+  --gold:#c9a96e;--gold2:#e8d3a2;--goldglow:rgba(201,169,110,.18);
+  --ok:#7fc79a;--bad:#e0867a;
+  --serif:'Cormorant Garamond',Georgia,serif;--sans:Inter,system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--gold2)}
+button,input,select,textarea{font:inherit;color:inherit}
+.container{max-width:1160px;margin:0 auto;padding:0 20px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .container{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+.mono{width:36px;height:36px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--gold);font-size:15px}
+.brand b{font:600 21px/1 var(--serif);letter-spacing:.05em}
+.nav-r{display:flex;align-items:center;gap:10px}
+.lang{display:flex;border:1px solid var(--line2);border-radius:99px;padding:3px}
+.lang button{border:0;background:none;padding:6px 11px;border-radius:99px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.lang button.on{background:var(--gold);color:#16130d}
+.nav-cta{font-size:14px;font-weight:600;color:var(--gold2);text-decoration:none;padding:8px 14px;border:1px solid rgba(201,169,110,.45);border-radius:99px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;padding:56px 0 72px}
+.hero:before{content:"";position:absolute;inset:-20% -10% auto auto;width:900px;height:700px;background:radial-gradient(closest-side,rgba(201,169,110,.20),transparent 70%);pointer-events:none}
+.hero:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+.hero .container{position:relative;display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:start}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold2)}
+.eyebrow:before{content:"";width:28px;height:1px;background:var(--gold)}
+h1{font:500 clamp(44px,6vw,74px)/1.02 var(--serif);margin:18px 0 18px;letter-spacing:-.01em}
+h1 em{font-style:italic;color:var(--gold2)}
+.lead{font-size:18px;color:var(--muted);max-width:30em;margin:0 0 28px}
+.trust{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+.trust li{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);padding:9px 14px;border:1px solid var(--line);border-radius:99px;background:rgba(255,255,255,.02)}
+.trust svg{color:var(--gold)}
+.route-art{margin-top:44px;opacity:.9}
+
+/* booking card */
+.book{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:22px;padding:24px;box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1px rgba(201,169,110,.06) inset}
+.steps{display:flex;gap:6px;margin-bottom:20px}
+.steps span{flex:1;height:3px;border-radius:3px;background:var(--line2)}
+.steps span.on{background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.book h2{font:500 30px/1.15 var(--serif);margin:0 0 16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:16px}
+.seg button{border:0;background:none;padding:12px 8px;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line2) inset}
+.seg button.on svg{color:var(--gold)}
+.trip{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--field)}
+.trip .leg{display:flex;gap:12px;align-items:flex-start;padding:12px 14px}
+.trip .leg+.leg{border-top:1px solid var(--line)}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:22px;border:2px solid var(--gold)}
+.dot.fill{background:var(--gold)}
+.trip .rail{position:absolute;left:18px;top:42px;bottom:42px;width:2px;background:repeating-linear-gradient(var(--line2) 0 4px,transparent 4px 8px)}
+.leg .f{flex:1;min-width:0}
+.lbl{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.leg input{width:100%;border:0;background:none;padding:2px 0;font-size:16px;outline:none}
+.leg input::placeholder{color:var(--faint)}
+.fixed{display:flex;align-items:center;gap:8px;font-size:15px}
+.fixed svg{color:var(--gold);flex:none}
+.sugg{position:absolute;left:0;right:0;z-index:15;margin-top:6px;background:#161b21;border:1px solid var(--line2);border-radius:14px;overflow:hidden;box-shadow:0 24px 50px -12px rgba(0,0,0,.8);display:none}
+.sugg.open{display:block}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
+.sugg button:last-child{border:0}
+.sugg button:hover,.sugg button.act{background:rgba(201,169,110,.1)}
+.sugg b{font-weight:500;display:block}
+.sugg small{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.fld{display:block}
+.fld .lbl{margin:0 0 6px 2px}
+.fld input,.fld select,.fld textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);outline:none;font-size:16px;appearance:none;-webkit-appearance:none}
+.fld select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 55%,calc(100% - 13px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+.fld input:focus,.fld select:focus,.fld textarea:focus,.trip:focus-within{border-color:rgba(201,169,110,.6);box-shadow:0 0 0 3px var(--goldglow)}
+.fld textarea{resize:vertical;min-height:70px}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8)}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;margin-top:18px;padding:16px 20px;border-radius:14px;border:1px solid var(--gold);background:linear-gradient(180deg,var(--gold2),var(--gold));color:#16130d;font-weight:600;font-size:16px;cursor:pointer;transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.05)}.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.link{border:0;background:none;color:var(--muted);cursor:pointer;padding:6px 0;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.link:hover{color:var(--text)}
+.err{margin-top:12px;padding:11px 14px;border-radius:12px;background:rgba(224,134,122,.1);border:1px solid rgba(224,134,122,.35);color:#f2b2a8;font-size:14px;display:none}
+.err.show{display:block}
+.note{font-size:12.5px;color:var(--faint);margin:12px 0 0}
+.addr-sum{font-size:14px;color:var(--muted);margin:-6px 0 14px;display:flex;gap:8px;align-items:center}
+
+/* vehicles */
+.cars{display:grid;gap:12px}
+.car{position:relative;display:block;text-align:left;width:100%;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--field);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.car.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--goldglow)}
+.car[disabled]{opacity:.45;cursor:not-allowed}
+.car-top{display:flex;align-items:center;gap:14px}
+.car-ic{flex:none;width:56px;height:40px;color:var(--gold2)}
+.car-t{flex:1}
+.car-t b{font:600 22px/1 var(--serif);letter-spacing:.02em}
+.car-t small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.price{text-align:right}
+.price b{font:600 30px/1 var(--serif);color:var(--text)}
+.price small{display:block;font-size:12px;color:var(--faint)}
+.vs{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line2);font-size:13.5px;color:var(--muted);align-items:center}
+.vs s{color:var(--faint)}
+.save{margin-left:auto;color:var(--ok);font-weight:600;background:rgba(127,199,154,.1);border:1px solid rgba(127,199,154,.3);padding:3px 10px;border-radius:99px;font-size:12.5px}
+.radio{position:absolute;top:14px;right:14px;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:none}
+
+/* details */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--field);padding:9px 13px;border-radius:99px;cursor:pointer;font-size:14px;color:var(--muted)}
+.chip.on{border-color:var(--gold);color:var(--text);background:rgba(201,169,110,.1)}
+.summary{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:6px 14px;background:rgba(255,255,255,.015)}
+.summary div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.summary div:last-child{border:0}
+.summary span{color:var(--muted)}
+.summary .big{font-weight:600;color:var(--gold2)}
+.agree{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13.5px;color:var(--muted);cursor:pointer}
+.agree input{margin-top:3px;width:18px;height:18px;accent-color:var(--gold);flex:none}
+.secure{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--faint);margin-top:10px}
+.hide{display:none!important}
+.fade{animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.spin{width:16px;height:16px;border:2px solid rgba(0,0,0,.25);border-top-color:#16130d;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* sections */
+section.band{padding:84px 0;border-bottom:1px solid var(--line)}
+.sec-h{font:500 clamp(34px,4.4vw,50px)/1.08 var(--serif);margin:12px 0 36px;max-width:16em}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.how div{padding:26px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,var(--panel),transparent)}
+.how i{font:italic 500 40px/1 var(--serif);color:var(--gold)}
+.how h3{font:600 20px/1.2 var(--sans);margin:16px 0 8px}
+.how p{margin:0;color:var(--muted)}
+.promo{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:center;padding:34px;border-radius:24px;border:1px solid rgba(201,169,110,.35);background:radial-gradient(600px 240px at 0% 0%,rgba(216,111,155,.14),transparent 70%),linear-gradient(135deg,rgba(201,169,110,.10),rgba(201,169,110,.02))}
+.cam{width:84px;height:84px;border-radius:24px;background:linear-gradient(135deg,#f6c27a,#d86f9b 55%,#7b6cf0);display:grid;place-items:center;box-shadow:0 20px 40px -15px rgba(216,111,155,.6)}
+.promo h3{font:500 34px/1.1 var(--serif);margin:6px 0 6px}
+.promo p{margin:0;color:var(--muted);max-width:34em}
+.promo a.cta{white-space:nowrap;text-decoration:none;padding:14px 20px;border-radius:14px;border:1px solid var(--gold);color:var(--gold2);font-weight:600}
+.promo a.cta:hover{background:rgba(201,169,110,.1)}
+footer{padding:48px 0 60px;color:var(--muted);font-size:14px}
+footer .container{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}
+footer h4{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text);margin:0 0 10px}
+footer p{margin:0 0 8px}
+.banner{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.35);font-size:14px}
+
+@media (max-width:920px){
+  .hero{padding:28px 0 56px}
+  .hero .container{grid-template-columns:1fr;gap:28px}
+  .route-art{display:none}
+  .how{grid-template-columns:1fr}
+  .promo{grid-template-columns:1fr;text-align:left;padding:26px}
+  footer .container{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .container{padding:0 16px}
+  .book{padding:18px;border-radius:18px}
+  .lead{font-size:16px}
+  .nav-cta{display:none}
+  .price b{font-size:26px}
+  .grid2{gap:10px}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="container">
+    <a class="brand" href="/"><span class="mono">✦</span><b>{{NAME}}</b></a>
+    <div class="nav-r">
+      <a class="nav-cta" href="#book" data-i18n="nav_book">Book a ride</a>
+      <div class="lang"><button data-lang="en" class="on">EN</button><button data-lang="pt">PT</button></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="container">
+    <div>
+      <span class="eyebrow" data-i18n="eyebrow">Boston Logan · Private transfers</span>
+      <h1 data-i18n-html="h1">Your private ride <em>to &amp; from</em> Logan.</h1>
+      <p class="lead" data-i18n="lead">A fixed upfront price, booked in advance — and always below Uber and Lyft.</p>
+      <ul class="trust">
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t1">Fixed price · no surge</span></li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t2">Comfort or XL up to 7</span></li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t3">Free cancellation up to 48h</span></li>
+      </ul>
+      <svg class="route-art" width="100%" height="120" viewBox="0 0 520 120" fill="none">
+        <path d="M10 100 C 140 100, 170 30, 300 30 S 470 60, 505 20" stroke="url(#g)" stroke-width="1.5" stroke-dasharray="3 7"/>
+        <circle cx="10" cy="100" r="5" stroke="#c9a96e" stroke-width="2"/>
+        <g transform="translate(492 10) rotate(-28)"><path d="M0 8 L22 8 M10 8 L4 0 M10 8 L4 16 M18 8 L15 3 M18 8 L15 13" stroke="#e8d3a2" stroke-width="1.8" stroke-linecap="round"/></g>
+        <defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#c9a96e" stop-opacity=".2"/><stop offset="1" stop-color="#e8d3a2"/></linearGradient></defs>
+      </svg>
+    </div>
+
+    <div class="book" id="book">
+      <div class="steps"><span class="on" id="s1"></span><span id="s2"></span><span id="s3"></span></div>
+      <div id="cancelBanner" class="banner hide" data-i18n="cancelled">Payment was cancelled — nothing was charged.</div>
+
+      <!-- STEP 1 -->
+      <div id="step1">
+        <h2 data-i18n="step1">Your trip</h2>
+        <div class="seg" role="tablist">
+          <button id="dirTo" class="on" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16l20-6-20-6 4 6-4 6zM6 10h8"/></svg><span data-i18n="to">To Logan</span></button>
+          <button id="dirFrom" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="transform:scaleX(-1)"><path d="M2 16l20-6-20-6 4 6-4 6zM6 10h8"/></svg><span data-i18n="from">From Logan</span></button>
+        </div>
+
+        <div class="trip" id="trip">
+          <div class="rail"></div>
+          <div class="leg" id="legAddr">
+            <span class="dot"></span>
+            <div class="f">
+              <label class="lbl" for="addr" id="addrLbl" data-i18n="pickup">Pickup address</label>
+              <input id="addr" autocomplete="off" spellcheck="false" placeholder="Start typing your address…" data-i18n-ph="addr_ph">
+            </div>
+          </div>
+          <div class="leg" id="legAir">
+            <span class="dot fill"></span>
+            <div class="f">
+              <span class="lbl" id="airLbl" data-i18n="air_to">Drop-off</span>
+              <div class="fixed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span data-i18n="airport">Boston Logan International Airport (BOS)</span></div>
+            </div>
+          </div>
+          <div class="sugg" id="sugg"></div>
+        </div>
+
+        <div class="grid2">
+          <label class="fld"><span class="lbl" data-i18n="date">Date</span><input type="date" id="date"></label>
+          <label class="fld"><span class="lbl" id="timeLbl" data-i18n="time">Pickup time</span><select id="time"></select></label>
+          <label class="fld"><span class="lbl" data-i18n="pax">Passengers</span><select id="pax"></select></label>
+          <label class="fld"><span class="lbl" data-i18n="bags">Bags</span><select id="bags"></select></label>
+        </div>
+
+        <div class="err" id="err1"></div>
+        <button class="btn" id="seeBtn" type="button"><span data-i18n="see">See prices</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <p class="note" data-i18n="area_note">We only drive between Logan Airport and Greater Boston / South Shore.</p>
+      </div>
+
+      <!-- STEP 2 -->
+      <div id="step2" class="hide">
+        <button class="link" type="button" data-back="1">← <span data-i18n="back">Back</span></button>
+        <h2 data-i18n="step2">Choose your car</h2>
+        <div class="addr-sum"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="routeSum"></span></div>
+        <div class="cars">
+          <button class="car on" type="button" data-car="comfort">
+            <div class="car-top">
+              <svg class="car-ic" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 28h52M10 28l3-9c1-3 3-4 6-4h22c3 0 5 1 7 3l6 6c2 1 3 2 3 4"/><circle cx="18" cy="29" r="5" fill="#0e1115"/><circle cx="47" cy="29" r="5" fill="#0e1115"/><path d="M22 15v-0M27 15l-2 8h22l-5-6"/></svg>
+              <div class="car-t"><b>Comfort</b><small data-i18n="comfort_d">Premium sedan ride · up to 4 passengers</small></div>
+              <div class="price"><b id="pComfort">—</b><small data-i18n="fixed">fixed</small></div>
+            </div>
+            <div class="vs" id="vsComfort"></div>
+          </button>
+          <button class="car" type="button" data-car="xl">
+            <div class="car-top">
+              <svg class="car-ic" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 29h56M8 29V17c0-3 2-5 5-5h30c3 0 5 1 7 3l7 7c2 1 3 3 3 5v2"/><circle cx="17" cy="30" r="5" fill="#0e1115"/><circle cx="47" cy="30" r="5" fill="#0e1115"/><path d="M14 12v9h40M30 12v9"/></svg>
+              <div class="car-t"><b>XL</b><small data-i18n="xl_d">Spacious SUV · up to 7 passengers</small></div>
+              <div class="price"><b id="pXl">—</b><small data-i18n="fixed">fixed</small></div>
+            </div>
+            <div class="vs" id="vsXl"></div>
+          </button>
+        </div>
+        <p class="note" data-i18n="comp_note">*Estimated prices for the same scheduled trip on Uber and Lyft, based on typical published rates. Actual prices vary.</p>
+        <div class="err" id="err2"></div>
+        <button class="btn" id="contBtn" type="button"><span data-i18n="continue">Continue</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+
+      <!-- STEP 3 -->
+      <div id="step3" class="hide">
+        <button class="link" type="button" data-back="2">← <span data-i18n="back">Back</span></button>
+        <h2 data-i18n="step3">Your details</h2>
+        <div class="grid2" style="margin-top:0">
+          <label class="fld" style="grid-column:1/-1"><span class="lbl" data-i18n="name">Full name</span><input id="name" autocomplete="name"></label>
+          <label class="fld"><span class="lbl" data-i18n="phone">Mobile phone</span><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(617) 555-0123"></label>
+          <label class="fld"><span class="lbl" data-i18n="email">Email</span><input id="email" type="email" autocomplete="email"></label>
+          <label class="fld" id="flightF"><span class="lbl" data-i18n="flight">Flight number</span><input id="flight" placeholder="e.g. AA 1234" autocapitalize="characters"></label>
+          <label class="fld" id="termF"><span class="lbl" data-i18n="terminal">Terminal</span><select id="terminal"><option value="" data-i18n="notsure">Not sure</option><option>A</option><option>B</option><option>C</option><option>E</option></select></label>
+          <label class="fld" style="grid-column:1/-1"><span class="lbl" data-i18n="notes">Notes for the driver (optional)</span><textarea id="notes" maxlength="400"></textarea></label>
+        </div>
+        <span class="lbl" style="margin-top:14px" data-i18n="balance">How will you pay the rest after the ride?</span>
+        <div class="chips" id="chips">
+          <button type="button" class="chip on" data-m="card" data-i18n="m_card">Card (automatic)</button>
+          <button type="button" class="chip" data-m="cash" data-i18n="m_cash">Cash</button>
+          <button type="button" class="chip" data-m="zelle">Zelle</button>
+          <button type="button" class="chip" data-m="cashapp">Cash App</button>
+          <button type="button" class="chip" data-m="venmo">Venmo</button>
+        </div>
+        <div class="summary">
+          <div><span data-i18n="sum_car">Car</span><b id="sCar"></b></div>
+          <div><span data-i18n="sum_total">Ride total</span><b id="sTotal"></b></div>
+          <div><span data-i18n="sum_dep">Deposit today (35%)</span><b class="big" id="sDep"></b></div>
+          <div><span data-i18n="sum_bal">Balance after the ride</span><b id="sBal"></b></div>
+        </div>
+        <label class="agree"><input type="checkbox" id="agree"><span data-i18n="agree">I agree to the booking policy: my deposit is refunded only if I cancel at least 48 hours before pickup. I authorize charging the card I use today for the remaining balance (if I choose card) and for any tip I choose after the ride.</span></label>
+        <div class="err" id="err3"></div>
+        <button class="btn" id="payBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span id="payTxt">Pay deposit</span></button>
+        <div class="secure"><span data-i18n="secure">Secure checkout by Stripe · card details never touch our site</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="container">
+    <span class="eyebrow" data-i18n="how_e">How it works</span>
+    <h2 class="sec-h" data-i18n="how_h">Three steps to a calm airport day.</h2>
+    <div class="how">
+      <div><i>01</i><h3 data-i18n="how1_t">Enter your address</h3><p data-i18n="how1">Rides to or from Logan only — anywhere in Greater Boston and the South Shore.</p></div>
+      <div><i>02</i><h3 data-i18n="how2_t">See your fixed price</h3><p data-i18n="how2">Comfort or XL, side by side with Uber and Lyft estimates. No surge, ever.</p></div>
+      <div><i>03</i><h3 data-i18n="how3_t">Reserve with 35%</h3><p data-i18n="how3">Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="container">
+    <div class="promo">
+      <div class="cam"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><rect x="3" y="6" width="18" height="14" rx="3.5"/><circle cx="12" cy="13" r="3.8"/><path d="M8 6l1.6-2.2h4.8L16 6"/><circle cx="17.6" cy="9" r=".8" fill="#fff"/></svg></div>
+      <div>
+        <span class="eyebrow" data-i18n="promo_e">From our family</span>
+        <h3>Vanessa Marquez Photography</h3>
+        <p data-i18n="promo_p">Arriving for something special? Portraits, families and events — captured beautifully across Boston and the South Shore.</p>
+      </div>
+      <a class="cta" id="igLink" href="https://instagram.com/vanessamarquezphoto" target="_blank" rel="noopener">@vanessamarquezphoto →</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container">
+    <div>
+      <a class="brand" href="/"><span class="mono">✦</span><b>{{NAME}}</b></a>
+      <p style="margin-top:14px" data-i18n="foot_p">Private rides between Boston Logan International Airport and Greater Boston / South Shore. Scheduled rides only.</p>
+      <p id="contact" class="hide"></p>
+    </div>
+    <div>
+      <h4 data-i18n="policy_h">Booking policy</h4>
+      <p data-i18n="pol1">A 35% deposit secures your ride. Cancel 48 hours or more before pickup for a full deposit refund; within 48 hours the deposit is non-refundable.</p>
+      <p data-i18n="pol2">The balance is due after the ride by card (charged automatically to the card on file), cash, Zelle, Cash App or Venmo.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+var I18N = {
+ en:{nav_book:'Book a ride',eyebrow:'Boston Logan · Private transfers',h1:'Your private ride <em>to &amp; from</em> Logan.',lead:'A fixed upfront price, booked in advance — and always below Uber and Lyft.',t1:'Fixed price · no surge',t2:'Comfort or XL up to 7',t3:'Free cancellation up to 48h',
+  step1:'Your trip',step2:'Choose your car',step3:'Your details',to:'To Logan',from:'From Logan',pickup:'Pickup address',dropoff:'Drop-off address',addr_ph:'Start typing your address…',air_to:'Drop-off',air_from:'Pickup',airport:'Boston Logan International Airport (BOS)',
+  date:'Date',time:'Pickup time',time_from:'Pickup time at Logan',pax:'Passengers',bags:'Bags',see:'See prices',area_note:'We only drive between Logan Airport and Greater Boston / South Shore.',
+  comfort_d:'Premium sedan ride · up to 4 passengers',xl_d:'Spacious SUV · up to 7 passengers',fixed:'fixed price',save:'Save ~',comp_note:'*Estimated prices for the same scheduled trip on Uber and Lyft, based on typical published rates. Actual prices vary.',
+  continue:'Continue',back:'Back',name:'Full name',phone:'Mobile phone',email:'Email',flight:'Flight number',terminal:'Terminal',notsure:'Not sure',notes:'Notes for the driver (optional)',
+  balance:'How will you pay the rest after the ride?',m_card:'Card (automatic)',m_cash:'Cash',sum_car:'Car',sum_total:'Ride total',sum_dep:'Deposit today (35%)',sum_bal:'Balance after the ride',
+  agree:'I agree to the booking policy: my deposit is refunded only if I cancel at least 48 hours before pickup. I authorize charging the card I use today for the remaining balance (if I choose card) and for any tip I choose after the ride.',
+  pay:'Pay deposit',secure:'Secure checkout by Stripe · card details never touch our site',
+  how_e:'How it works',how_h:'Three steps to a calm airport day.',how1_t:'Enter your address',how1:'Rides to or from Logan only — anywhere in Greater Boston and the South Shore.',how2_t:'See your fixed price',how2:'Comfort or XL, side by side with Uber and Lyft estimates. No surge, ever.',how3_t:'Reserve with 35%',how3:'Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.',
+  promo_e:'From our family',promo_p:'Arriving for something special? Portraits, families and events — captured beautifully across Boston and the South Shore.',
+  foot_p:'Private rides between Boston Logan International Airport and Greater Boston / South Shore. Scheduled rides only.',policy_h:'Booking policy',pol1:'A 35% deposit secures your ride. Cancel 48 hours or more before pickup for a full deposit refund; within 48 hours the deposit is non-refundable.',pol2:'The balance is due after the ride by card (charged automatically to the card on file), cash, Zelle, Cash App or Venmo.',
+  cancelled:'Payment was cancelled — nothing was charged.',contact:'Questions? Text us at ',
+  e_addr:'Please choose your address from the suggestions list.',e_out:'Sorry — we only drive between Logan Airport and Greater Boston / South Shore. Please try another address.',e_airport:'That address is the airport itself. Please enter the other end of your trip.',
+  e_time:'Please choose a pickup at least {h} hours from now.',e_pax:'More than 4 passengers? Please choose XL.',e_contact:'Please check your name, mobile phone and email.',e_agree:'Please accept the booking policy to continue.',e_server:'Something went wrong. Please try again in a moment.',e_expired:'Your price expired. Please check prices again.',e_slow:'Too many requests — please wait a minute.'},
+ pt:{nav_book:'Reservar',eyebrow:'Boston Logan · Transfer particular',h1:'Sua corrida particular <em>de e para</em> o Logan.',lead:'Preço fixo, combinado antes, agendado com antecedência — e sempre abaixo da Uber e da Lyft.',t1:'Preço fixo · sem tarifa dinâmica',t2:'Comfort ou XL até 7',t3:'Cancelamento grátis até 48h',
+  step1:'Sua viagem',step2:'Escolha o carro',step3:'Seus dados',to:'Para o Logan',from:'Do Logan',pickup:'Endereço de embarque',dropoff:'Endereço de destino',addr_ph:'Comece a digitar seu endereço…',air_to:'Destino',air_from:'Embarque',airport:'Aeroporto Internacional Logan de Boston (BOS)',
+  date:'Data',time:'Horário de embarque',time_from:'Horário de embarque no Logan',pax:'Passageiros',bags:'Malas',see:'Ver preços',area_note:'Fazemos apenas viagens entre o Aeroporto Logan e a Grande Boston / South Shore.',
+  comfort_d:'Sedã confortável · até 4 passageiros',xl_d:'SUV espaçoso · até 7 passageiros',fixed:'preço fixo',save:'Economize ~',comp_note:'*Preços estimados da mesma viagem agendada na Uber e na Lyft, com base em tarifas públicas típicas. Os valores reais variam.',
+  continue:'Continuar',back:'Voltar',name:'Nome completo',phone:'Celular',email:'E-mail',flight:'Número do voo',terminal:'Terminal',notsure:'Não sei',notes:'Observações para o motorista (opcional)',
+  balance:'Como você vai pagar o restante depois da corrida?',m_card:'Cartão (automático)',m_cash:'Dinheiro',sum_car:'Carro',sum_total:'Total da corrida',sum_dep:'Sinal hoje (35%)',sum_bal:'Restante após a corrida',
+  agree:'Concordo com a política: o sinal só é devolvido se eu cancelar com pelo menos 48 horas de antecedência. Autorizo cobrar no cartão que eu usar hoje o restante da corrida (se eu escolher cartão) e a gorjeta que eu escolher depois da viagem.',
+  pay:'Pagar sinal',secure:'Pagamento seguro pelo Stripe · os dados do cartão não passam pelo nosso site',
+  how_e:'Como funciona',how_h:'Três passos para um dia de aeroporto tranquilo.',how1_t:'Digite seu endereço',how1:'Somente viagens de ou para o Logan — em toda a Grande Boston e South Shore.',how2_t:'Veja seu preço fixo',how2:'Comfort ou XL, lado a lado com as estimativas da Uber e da Lyft. Sem tarifa dinâmica.',how3_t:'Reserve com 35%',how3:'Pague o resto depois da corrida. Devolução total do sinal cancelando com 48h ou mais.',
+  promo_e:'Da nossa família',promo_p:'Chegando para algo especial? Retratos, famílias e eventos — registrados com carinho em Boston e na South Shore.',
+  foot_p:'Corridas particulares entre o Aeroporto Internacional Logan e a Grande Boston / South Shore. Somente com agendamento.',policy_h:'Política de reserva',pol1:'Um sinal de 35% garante sua corrida. Cancelando com 48 horas ou mais de antecedência, o sinal é devolvido; com menos de 48 horas, o sinal não é devolvido.',pol2:'O restante é pago depois da corrida: cartão (cobrado automaticamente no cartão cadastrado), dinheiro, Zelle, Cash App ou Venmo.',
+  cancelled:'O pagamento foi cancelado — nada foi cobrado.',contact:'Dúvidas? Mande mensagem para ',
+  e_addr:'Escolha o seu endereço na lista de sugestões.',e_out:'Desculpe — só fazemos viagens entre o Aeroporto Logan e a Grande Boston / South Shore. Tente outro endereço.',e_airport:'Esse endereço é o próprio aeroporto. Digite a outra ponta da sua viagem.',
+  e_time:'Escolha um horário com pelo menos {h} horas de antecedência.',e_pax:'Mais de 4 passageiros? Escolha o XL.',e_contact:'Confira seu nome, celular e e-mail.',e_agree:'Aceite a política de reserva para continuar.',e_server:'Algo deu errado. Tente de novo em instantes.',e_expired:'Seu preço expirou. Veja os preços de novo.',e_slow:'Muitas tentativas — aguarde um minuto.'}
+};
+var $ = function(id){return document.getElementById(id);};
+var CFG = {minHoursAhead:3,maxDaysAhead:180,depositPercent:.35,vehicles:{comfort:{maxPassengers:4},xl:{maxPassengers:7}}};
+var S = {lang:'en',dir:'to',place:null,session:uid(),quote:null,token:null,car:'comfort',method:'card'};
+try{ var saved = localStorage.getItem('lang'); if(saved) S.lang = saved; else if((navigator.language||'').toLowerCase().indexOf('pt')===0) S.lang='pt'; }catch(e){}
+
+function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}); }
+function t(k){ return (I18N[S.lang]||I18N.en)[k] || I18N.en[k] || k; }
+function money(n){ n=Number(n); return '$'+(n%1? n.toFixed(2): n); }
+
+function applyLang(){
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-html]').forEach(function(el){ el.innerHTML = t(el.getAttribute('data-i18n-html')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+  document.querySelectorAll('.lang button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-lang')===S.lang); });
+  setDirLabels(); renderQuote(); renderSummary(); renderContact();
+}
+document.querySelectorAll('.lang button').forEach(function(b){ b.addEventListener('click',function(){ S.lang=b.getAttribute('data-lang'); try{localStorage.setItem('lang',S.lang);}catch(e){} applyLang(); }); });
+
+// ---- direction ----
+function setDirLabels(){
+  $('addrLbl').textContent = t(S.dir==='to'?'pickup':'dropoff');
+  $('airLbl').textContent = t(S.dir==='to'?'air_to':'air_from');
+  $('timeLbl').textContent = t(S.dir==='to'?'time':'time_from');
+  var trip=$('trip'), a=$('legAddr'), b=$('legAir'), sg=$('sugg');
+  if(S.dir==='to'){ trip.insertBefore(a,b); } else { trip.insertBefore(b,a); }
+  trip.appendChild(sg);
+  $('flightF').classList.toggle('hide', S.dir!=='from');
+  $('termF').classList.toggle('hide', S.dir!=='from');
+}
+function setDir(d){ S.dir=d; $('dirTo').classList.toggle('on',d==='to'); $('dirFrom').classList.toggle('on',d==='from'); setDirLabels(); resetQuote(); }
+$('dirTo').addEventListener('click',function(){setDir('to');});
+$('dirFrom').addEventListener('click',function(){setDir('from');});
+
+// ---- selects ----
+(function(){
+  var ts=$('time'), h, m, html='';
+  for(h=0;h<24;h++) for(m=0;m<60;m+=15){ var v=(h<10?'0':'')+h+':'+(m<10?'0':'')+m; var lab=((h%12)||12)+':'+(m<10?'0':'')+m+(h<12?' AM':' PM'); html+='<option value="'+v+'"'+(v==='08:00'?' selected':'')+'>'+lab+'</option>'; }
+  ts.innerHTML=html;
+  var p='',i; for(i=1;i<=7;i++) p+='<option'+(i===1?' selected':'')+'>'+i+'</option>'; $('pax').innerHTML=p;
+  var b=''; for(i=0;i<=10;i++) b+='<option'+(i===2?' selected':'')+'>'+i+'</option>'; $('bags').innerHTML=b;
+  var d=new Date(); d.setDate(d.getDate()+1);
+  var iso=function(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+  $('date').value=iso(d); $('date').min=iso(new Date());
+  var mx=new Date(); mx.setDate(mx.getDate()+180); $('date').max=iso(mx);
+})();
+['date','time','pax','bags'].forEach(function(id){ $(id).addEventListener('change',function(){ if(id!=='pax'&&id!=='bags') resetQuote(); }); });
+
+// ---- address autocomplete ----
+var addr=$('addr'), sugg=$('sugg'), timer=null, items=[], act=-1, reqNo=0;
+addr.addEventListener('input',function(){
+  S.place=null; resetQuote();
+  clearTimeout(timer);
+  var q=addr.value.trim();
+  if(q.length<3){ closeSugg(); return; }
+  timer=setTimeout(function(){
+    var my=++reqNo;
+    fetch('/api/places?q='+encodeURIComponent(q)+'&s='+S.session).then(function(r){return r.json();}).then(function(j){
+      if(my!==reqNo) return;
+      items=j.items||[]; act=-1; renderSugg();
+    }).catch(function(){});
+  },220);
+});
+function renderSugg(){
+  if(!items.length){ closeSugg(); return; }
+  sugg.innerHTML=items.map(function(it,i){ return '<button type="button" data-i="'+i+'" class="'+(i===act?'act':'')+'"><b></b><small></small></button>'; }).join('');
+  sugg.querySelectorAll('button').forEach(function(b,i){ b.querySelector('b').textContent=items[i].main; b.querySelector('small').textContent=items[i].sub; b.addEventListener('mousedown',function(e){e.preventDefault(); pick(i);}); });
+  var leg=$('legAddr'); sugg.style.top=(leg.offsetTop+leg.offsetHeight)+'px';
+  sugg.classList.add('open');
+}
+function closeSugg(){ sugg.classList.remove('open'); }
+function pick(i){ var it=items[i]; if(!it) return; S.place={id:it.id,label:it.main+(it.sub?', '+it.sub:'')}; addr.value=S.place.label; closeSugg(); hideErr('err1'); }
+addr.addEventListener('keydown',function(e){
+  if(!sugg.classList.contains('open')) return;
+  if(e.key==='ArrowDown'){ act=Math.min(items.length-1,act+1); renderSugg(); e.preventDefault(); }
+  else if(e.key==='ArrowUp'){ act=Math.max(0,act-1); renderSugg(); e.preventDefault(); }
+  else if(e.key==='Enter'){ if(act>=0){ pick(act); e.preventDefault(); } }
+  else if(e.key==='Escape'){ closeSugg(); }
+});
+addr.addEventListener('blur',function(){ setTimeout(closeSugg,150); });
+
+// ---- errors / steps ----
+function showErr(id,msg){ var e=$(id); e.textContent=msg; e.classList.add('show'); }
+function hideErr(id){ $(id).classList.remove('show'); }
+function go(n){
+  [1,2,3].forEach(function(i){ $('step'+i).classList.toggle('hide',i!==n); $('s'+i).classList.toggle('on',i<=n); });
+  $('step'+n).classList.add('fade');
+  var box=$('book').getBoundingClientRect(); if(box.top<0) window.scrollBy({top:box.top-80,behavior:'smooth'});
+}
+document.querySelectorAll('[data-back]').forEach(function(b){ b.addEventListener('click',function(){ go(+b.getAttribute('data-back')); }); });
+function resetQuote(){ S.quote=null; S.token=null; }
+function pickupLocal(){ return $('date').value+'T'+$('time').value; }
+function hoursAhead(){
+  // horário de Boston
+  var nowNY=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+  var p=pickupLocal().split(/[-T:]/).map(Number);
+  var when=new Date(p[0],p[1]-1,p[2],p[3],p[4]);
+  return (when-nowNY)/36e5;
+}
+function busy(btn,on){ btn.disabled=on; if(on){ btn.dataset.html=btn.innerHTML; btn.innerHTML='<span class="spin"></span>'; } else if(btn.dataset.html){ btn.innerHTML=btn.dataset.html; } }
+
+// ---- step 1 → quote ----
+$('seeBtn').addEventListener('click',function(){
+  hideErr('err1');
+  if(!S.place) return showErr('err1',t('e_addr'));
+  var h=hoursAhead();
+  if(!(h>=CFG.minHoursAhead)) return showErr('err1',t('e_time').replace('{h}',CFG.minHoursAhead));
+  var btn=this; busy(btn,true);
+  fetch('/api/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placeId:S.place.id,sessionToken:S.session,direction:S.dir})})
+  .then(function(r){ if(r.status===429) throw new Error('slow'); return r.json(); })
+  .then(function(j){
+    busy(btn,false); S.session=uid();
+    if(j.error){ return showErr('err1', t(j.error==='out_of_area'?'e_out':j.error==='is_airport'?'e_airport':'e_server')); }
+    S.quote=j.quote; S.token=j.token;
+    var pax=+$('pax').value; S.car = pax>CFG.vehicles.comfort.maxPassengers ? 'xl' : 'comfort';
+    renderQuote(); go(2);
+  }).catch(function(e){ busy(btn,false); showErr('err1', t(e.message==='slow'?'e_slow':'e_server')); });
+});
+
+function vsHtml(our, comp){
+  var cheapest=Math.min(comp.uber,comp.lyft), save=cheapest-our;
+  return '<span>Uber* <s>'+money(comp.uber)+'</s></span><span>Lyft* <s>'+money(comp.lyft)+'</s></span>'+(save>0?'<span class="save">'+t('save')+money(save)+'</span>':'');
+}
+function renderQuote(){
+  var q=S.quote; if(!q) return;
+  $('pComfort').textContent=money(q.comfort); $('pXl').textContent=money(q.xl);
+  $('vsComfort').innerHTML=vsHtml(q.comfort,q.comp.comfort); $('vsXl').innerHTML=vsHtml(q.xl,q.comp.xl);
+  var air='Logan (BOS)'; $('routeSum').textContent = S.dir==='to' ? (q.address+'  →  '+air) : (air+'  →  '+q.address);
+  var pax=+$('pax').value, comfortOk = pax<=CFG.vehicles.comfort.maxPassengers;
+  var cBtn=document.querySelector('[data-car=comfort]'); cBtn.disabled=!comfortOk;
+  if(!comfortOk) S.car='xl';
+  document.querySelectorAll('.car').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-car')===S.car); });
+}
+document.querySelectorAll('.car').forEach(function(c){ c.addEventListener('click',function(){ if(c.disabled) return; S.car=c.getAttribute('data-car'); renderQuote(); renderSummary(); }); });
+$('contBtn').addEventListener('click',function(){ hideErr('err2'); if(!S.quote) return go(1); renderSummary(); go(3); });
+
+// ---- step 3 ----
+document.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click',function(){ S.method=c.getAttribute('data-m'); document.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c);}); }); });
+function renderSummary(){
+  var q=S.quote; if(!q) return;
+  var total=q[S.car], dep=Math.round(total*CFG.depositPercent*100)/100, bal=Math.round((total-dep)*100)/100;
+  $('sCar').textContent=S.car==='xl'?'XL':'Comfort'; $('sTotal').textContent=money(total); $('sDep').textContent=money(dep); $('sBal').textContent=money(bal);
+  $('payTxt').textContent=t('pay')+' · '+money(dep);
+}
+$('payBtn').addEventListener('click',function(){
+  hideErr('err3');
+  var name=$('name').value.trim(), phone=$('phone').value.trim(), email=$('email').value.trim();
+  if(name.length<2 || phone.replace(/\D/g,'').length<10 || !/^\S+@\S+\.\S+$/.test(email)) return showErr('err3',t('e_contact'));
+  if(!$('agree').checked) return showErr('err3',t('e_agree'));
+  var btn=this; busy(btn,true);
+  fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    token:S.token, vehicle:S.car, pickup:pickupLocal(), passengers:+$('pax').value, bags:+$('bags').value,
+    name:name, phone:phone, email:email, flight:$('flight').value.trim(), terminal:$('terminal').value, notes:$('notes').value.trim(),
+    balanceMethod:S.method, agree:true, lang:S.lang })})
+  .then(function(r){ if(r.status===429) throw new Error('slow'); return r.json(); })
+  .then(function(j){
+    if(j.url){ window.location.href=j.url; return; }
+    busy(btn,false);
+    var map={quote_expired:'e_expired',time:'e_time',pax:'e_pax',contact:'e_contact',agree:'e_agree'};
+    if(j.error==='quote_expired'||j.error==='time'){ go(1); return showErr('err1', t(map[j.error]).replace('{h}',CFG.minHoursAhead)); }
+    showErr('err3', t(map[j.error]||'e_server'));
+  }).catch(function(e){ busy(btn,false); showErr('err3', t(e.message==='slow'?'e_slow':'e_server')); });
+});
+
+// ---- config + contact ----
+function renderContact(){ var c=$('contact'); if(CFG.publicPhone){ c.classList.remove('hide'); c.innerHTML=''; c.appendChild(document.createTextNode(t('contact'))); var a=document.createElement('a'); a.href='sms:'+CFG.publicPhone; a.textContent=CFG.publicPhone; c.appendChild(a); } }
+fetch('/api/config').then(function(r){return r.json();}).then(function(c){ for(var k in c) CFG[k]=c[k]; if(c.instagram){ var ig=$('igLink'); ig.href='https://instagram.com/'+c.instagram; ig.textContent='@'+c.instagram+' →'; } renderContact(); }).catch(function(){});
+if(/[?&]cancelled=1/.test(location.search)) $('cancelBanner').classList.remove('hide');
+
+applyLang();
+})();
+</script>
+</body>
+</html>
