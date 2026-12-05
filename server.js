@@ -194,10 +194,11 @@ async function notifyOwner(pi) {
 // SMS de confirmação para o cliente, com o link para ver ou cancelar
 function notifyClient(pi, req) {
   const m = pi.metadata;
+  if (m.sms_ok !== '1') return { ok: false, error: 'cliente não aceitou SMS' };
   const when = fmtWhen(new Date(m.pickup_utc), m.lang);
   const body = m.lang === 'pt'
-    ? `${C.businessName}: reserva confirmada! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}. Total ${money(m.total)} (sinal ${money(m.deposit)} pago). Ver ou cancelar: ${manageUrl(pi.id, req)}`
-    : `${C.businessName}: you're booked! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'en')}. Total ${money(m.total)} (deposit ${money(m.deposit)} paid). View or cancel: ${manageUrl(pi.id, req)}`;
+    ? `${C.businessName}: reserva confirmada! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}. Total ${money(m.total)} (sinal ${money(m.deposit)} pago). Ver ou cancelar: ${manageUrl(pi.id, req)} Responda STOP para sair.`
+    : `${C.businessName}: you're booked! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'en')}. Total ${money(m.total)} (deposit ${money(m.deposit)} paid). View or cancel: ${manageUrl(pi.id, req)} Reply STOP to opt out.`;
   return sendSms(m.phone, body);
 }
 
@@ -382,6 +383,7 @@ app.post('/api/book', rateLimit, async (req, res) => {
       flight: String(b.flight || '').slice(0, 30), terminal: String(b.terminal || '').slice(0, 20),
       notes: String(b.notes || '').slice(0, 450), balance_method: balanceMethod,
       policy_accepted: new Date().toISOString(),
+      sms_ok: b.smsOk === true ? '1' : '0',
     };
     const label = `${vehLabel(vehicle)} · ${routeLabel(meta, 'en')} · ${fmtWhen(when, 'en')}`;
     const session = await stripe.checkout.sessions.create({
@@ -528,6 +530,26 @@ app.post('/r/:id/cancel', async (req, res) => {
     res.redirect(`/r/${id}?t=${tok}&done=1`);
   } catch (e) { console.error('cancel', e.message); res.redirect(`/r/${id}?t=${tok}`); }
 });
+
+// ---------- Política de privacidade e termos (exigidos pelo registro de SMS) ----------
+const LEGAL_DATE = 'December 4, 2026';
+app.get('/privacy', (req, res) => res.send(page('Privacy Policy', `<h1>Privacy Policy</h1><div class="card">
+<p class="muted">Last updated: ${LEGAL_DATE}</p>
+<p>${esc(C.businessName)} provides private rides to and from Boston Logan Airport. When you book, we collect your name, mobile phone number, email, pickup or drop-off address, flight details and notes. We use this information only to provide and manage your ride, process payments and contact you about your booking.</p>
+<p>Payments are processed by Stripe. We never see or store your full card number.</p>
+<p><strong>Text messages.</strong> If you opt in, we send booking confirmations and ride updates by SMS. Mobile phone numbers and SMS opt-in consent are never shared with or sold to third parties or affiliates for marketing or promotional purposes. Information is shared only with service providers that help us run the service (Stripe for payments, Twilio for text messages, Google Maps for addresses and distances).</p>
+<p>You can reply STOP to any message to stop receiving texts, or HELP for help. To ask us to delete your information, contact us by text${C.publicPhone ? ' at ' + esc(C.publicPhone) : ''} or reply to any of our messages.</p></div>`)));
+app.get('/terms', (req, res) => res.send(page('Terms', `<h1>Terms &amp; SMS Terms</h1><div class="card">
+<p class="muted">Last updated: ${LEGAL_DATE}</p>
+<h2>Bookings</h2>
+<p>Rides are by advance booking only, between Boston Logan Airport and Greater Boston / South Shore. A 35% deposit is charged when you book. If you cancel at least 48 hours before pickup, the deposit is refunded; within 48 hours it is non-refundable. The balance is due after the ride by card (charged to the card on file), cash, Zelle, Cash App or Venmo.</p>
+<h2>SMS Terms</h2>
+<p><strong>Program:</strong> ${esc(C.businessName)} booking notifications.</p>
+<p><strong>How you opt in:</strong> by checking the optional box “Text me my booking confirmation and ride updates” on our booking form. Consent is not a condition of booking.</p>
+<p><strong>What you receive:</strong> booking confirmation, ride reminders and updates, cancellation confirmations and an optional link to leave a tip. Message frequency varies, about 1–4 messages per booking. Message and data rates may apply.</p>
+<p><strong>Opt out:</strong> reply STOP at any time. <strong>Help:</strong> reply HELP${C.publicPhone ? ' or text ' + esc(C.publicPhone) : ''}.</p>
+<p>Carriers are not liable for delayed or undelivered messages.</p>
+<p>See our <a href="/privacy">Privacy Policy</a>.</p></div>`)));
 
 // Arquivo de agenda para o cliente
 app.get('/booking/:id.ics', async (req, res) => {
