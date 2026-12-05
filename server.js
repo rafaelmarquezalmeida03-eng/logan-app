@@ -537,9 +537,10 @@ app.get('/privacy', (req, res) => res.send(page('Privacy Policy', `<h1>Privacy P
 <p class="muted">Last updated: ${LEGAL_DATE}</p>
 <p>${esc(C.businessName)} provides private rides to and from Boston Logan Airport. When you book, we collect your name, mobile phone number, email, pickup or drop-off address, flight details and notes. We use this information only to provide and manage your ride, process payments and contact you about your booking.</p>
 <p>Payments are processed by Stripe. We never see or store your full card number.</p>
-<p><strong>Text messages.</strong> If you opt in, we send booking confirmations and ride updates by SMS. Mobile phone numbers and SMS opt-in consent are never shared with or sold to third parties or affiliates for marketing or promotional purposes. Information is shared only with service providers that help us run the service (Stripe for payments, Twilio for text messages, Google Maps for addresses and distances).</p>
+<p><strong>Text messages.</strong> If you opt in, we send booking confirmations and ride updates by SMS. <strong>We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.</strong> Mobile phone numbers and SMS opt-in consent are never shared with or sold to third parties or affiliates for marketing or promotional purposes. Information is shared only with service providers that help us run the service (Stripe for payments, Twilio for text messages, Google Maps for addresses and distances).</p>
 <p>You can reply STOP to any message to stop receiving texts, or HELP for help. To ask us to delete your information, contact us by text${C.publicPhone ? ' at ' + esc(C.publicPhone) : ''} or reply to any of our messages.</p></div>`)));
-app.get('/terms', (req, res) => res.send(page('Terms', `<h1>Terms &amp; SMS Terms</h1><div class="card">
+app.get('/terms', (req, res) => res.send(page('Terms & Conditions', `<h1>Terms &amp; Conditions</h1>
+<p class="muted">These Terms &amp; Conditions apply to ${esc(C.businessName)}.</p><div class="card">
 <p class="muted">Last updated: ${LEGAL_DATE}</p>
 <h2>Bookings</h2>
 <p>Rides are by advance booking only, between Boston Logan Airport and Greater Boston / South Shore. A 35% deposit is charged when you book. If you cancel at least 48 hours before pickup, the deposit is refunded; within 48 hours it is non-refundable. The balance is due after the ride by card (charged to the card on file), cash, Zelle, Cash App or Venmo.</p>
