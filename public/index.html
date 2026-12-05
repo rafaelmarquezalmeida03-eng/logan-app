@@ -303,6 +303,7 @@ footer p{margin:0 0 8px}
           <div><span data-i18n="sum_bal">Balance after the ride</span><b id="sBal"></b></div>
         </div>
         <label class="agree"><input type="checkbox" id="agree"><span data-i18n="agree">I agree to the booking policy: my deposit is refunded only if I cancel at least 48 hours before pickup. I authorize charging the card I use today for the remaining balance (if I choose card) and for any tip I choose after the ride.</span></label>
+        <label class="agree"><input type="checkbox" id="smsok"><span data-i18n-html="smsok">Text me my booking confirmation and ride updates (optional). Msg frequency varies, about 1–4 messages per booking. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. See our <a href="/privacy" target="_blank">Privacy Policy</a> and <a href="/terms" target="_blank">SMS Terms</a>.</span></label>
         <div class="err" id="err3"></div>
         <button class="btn" id="payBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span id="payTxt">Pay deposit</span></button>
         <div class="secure"><span data-i18n="secure">Secure checkout by Stripe · card details never touch our site</span></div>
@@ -344,6 +345,7 @@ footer p{margin:0 0 8px}
       <a class="brand" href="/"><span class="mono">✦</span><b>{{NAME}}</b></a>
       <p style="margin-top:14px" data-i18n="foot_p">Private rides between Boston Logan International Airport and Greater Boston / South Shore. Scheduled rides only.</p>
       <p id="contact" class="hide"></p>
+      <p style="font-size:13px"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms &amp; SMS Terms</a></p>
     </div>
     <div>
       <h4 data-i18n="policy_h">Booking policy</h4>
@@ -364,6 +366,7 @@ var I18N = {
   continue:'Continue',back:'Back',name:'Full name',phone:'Mobile phone',email:'Email',flight:'Flight number',terminal:'Terminal',notsure:'Not sure',notes:'Notes for the driver (optional)',
   balance:'How will you pay the rest after the ride?',m_card:'Card (automatic)',m_cash:'Cash',sum_car:'Car',sum_total:'Ride total',sum_dep:'Deposit today (35%)',sum_bal:'Balance after the ride',
   agree:'I agree to the booking policy: my deposit is refunded only if I cancel at least 48 hours before pickup. I authorize charging the card I use today for the remaining balance (if I choose card) and for any tip I choose after the ride.',
+  smsok:'Text me my booking confirmation and ride updates (optional). Msg frequency varies, about 1–4 messages per booking. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. See our <a href="/privacy" target="_blank">Privacy Policy</a> and <a href="/terms" target="_blank">SMS Terms</a>.',
   pay:'Pay deposit',secure:'Secure checkout by Stripe · card details never touch our site',
   how_e:'How it works',how_h:'Three steps to a calm airport day.',how1_t:'Enter your address',how1:'Rides to or from Logan only — anywhere in Greater Boston and the South Shore.',how2_t:'See your fixed price',how2:'Comfort or XL, side by side with Uber and Lyft estimates. No surge, ever.',how3_t:'Reserve with 35%',how3:'Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.',
   promo_e:'From our family',promo_p:'Arriving for something special? Portraits, families and events — captured beautifully across Boston and the South Shore.',
@@ -378,6 +381,7 @@ var I18N = {
   continue:'Continuar',back:'Voltar',name:'Nome completo',phone:'Celular',email:'E-mail',flight:'Número do voo',terminal:'Terminal',notsure:'Não sei',notes:'Observações para o motorista (opcional)',
   balance:'Como você vai pagar o restante depois da corrida?',m_card:'Cartão (automático)',m_cash:'Dinheiro',sum_car:'Carro',sum_total:'Total da corrida',sum_dep:'Sinal hoje (35%)',sum_bal:'Restante após a corrida',
   agree:'Concordo com a política: o sinal só é devolvido se eu cancelar com pelo menos 48 horas de antecedência. Autorizo cobrar no cartão que eu usar hoje o restante da corrida (se eu escolher cartão) e a gorjeta que eu escolher depois da viagem.',
+  smsok:'Quero receber por SMS a confirmação da reserva e avisos da corrida (opcional). Frequência variável, cerca de 1 a 4 mensagens por reserva. Podem ser cobradas tarifas de mensagem e dados. Responda STOP para cancelar e HELP para ajuda. Veja a <a href="/privacy" target="_blank">Política de Privacidade</a> e os <a href="/terms" target="_blank">Termos de SMS</a>.',
   pay:'Pagar sinal',secure:'Pagamento seguro pelo Stripe · os dados do cartão não passam pelo nosso site',
   how_e:'Como funciona',how_h:'Três passos para um dia de aeroporto tranquilo.',how1_t:'Digite seu endereço',how1:'Somente viagens de ou para o Logan — em toda a Grande Boston e South Shore.',how2_t:'Veja seu preço fixo',how2:'Comfort ou XL, lado a lado com as estimativas da Uber e da Lyft. Sem tarifa dinâmica.',how3_t:'Reserve com 35%',how3:'Pague o resto depois da corrida. Devolução total do sinal cancelando com 48h ou mais.',
   promo_e:'Da nossa família',promo_p:'Chegando para algo especial? Retratos, famílias e eventos — registrados com carinho em Boston e na South Shore.',
@@ -539,7 +543,7 @@ $('payBtn').addEventListener('click',function(){
   fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     token:S.token, vehicle:S.car, pickup:pickupLocal(), passengers:+$('pax').value, bags:+$('bags').value,
     name:name, phone:phone, email:email, flight:$('flight').value.trim(), terminal:$('terminal').value, notes:$('notes').value.trim(),
-    balanceMethod:S.method, agree:true, lang:S.lang })})
+    balanceMethod:S.method, agree:true, smsOk:$('smsok').checked, lang:S.lang })})
   .then(function(r){ if(r.status===429) throw new Error('slow'); return r.json(); })
   .then(function(j){
     if(j.url){ window.location.href=j.url; return; }
