@@ -6,6 +6,13 @@
 <title>{{NAME}} · Private rides to & from Boston Logan</title>
 <meta name="description" content="Private Comfort and XL rides to and from Boston Logan Airport. Fixed upfront price, booked in advance.">
 <meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Logan Car">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -153,6 +160,16 @@ footer{padding:48px 0 60px;color:var(--muted);font-size:14px}
 footer .container{display:grid;grid-template-columns:1.2fr 1fr;gap:40px}
 footer h4{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text);margin:0 0 10px}
 footer p{margin:0 0 8px}
+.install{display:flex;align-items:center;gap:14px;margin-top:22px;padding:14px 16px;border-radius:16px;border:1px solid rgba(201,169,110,.45);background:linear-gradient(135deg,rgba(201,169,110,.16),rgba(201,169,110,.03));cursor:pointer;width:100%;text-align:left;color:var(--text)}
+.install img{width:46px;height:46px;border-radius:12px;flex:none}
+.install b{display:block;font-size:16px}
+.install small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.install .go{margin-left:auto;flex:none;padding:9px 14px;border-radius:10px;background:var(--gold);color:#16130d;font-weight:600;font-size:14px}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{width:100%;max-width:520px;background:var(--panel2);border:1px solid var(--line2);border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom))}
+.sheet h3{font:500 26px/1.2 var(--serif);margin:0 0 12px}
+.sheet ol{margin:0 0 16px;padding-left:22px;line-height:1.9}
+.sheet .ico{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#2a3038;vertical-align:middle;margin:0 3px}
 .banner{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.35);font-size:14px}
 
 @media (max-width:920px){
@@ -197,6 +214,7 @@ footer p{margin:0 0 8px}
         <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t2">Comfort or XL up to 7</span></li>
         <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t3">Free cancellation up to 48h</span></li>
       </ul>
+      <button type="button" class="install hide" id="installBtn"><img src="/icon-192.png" alt=""><span><b data-i18n="inst_t">Install the Logan Private Car app</b><small data-i18n="inst_s">Book your next airport ride in two taps.</small></span><span class="go" data-i18n="inst_go">Install</span></button>
       <svg class="route-art" width="100%" height="120" viewBox="0 0 520 120" fill="none">
         <path d="M10 100 C 140 100, 170 30, 300 30 S 470 60, 505 20" stroke="url(#g)" stroke-width="1.5" stroke-dasharray="3 7"/>
         <circle cx="10" cy="100" r="5" stroke="#c9a96e" stroke-width="2"/>
@@ -359,7 +377,7 @@ footer p{margin:0 0 8px}
 (function(){
 'use strict';
 var I18N = {
- en:{nav_book:'Book a ride',eyebrow:'Boston Logan · Private transfers',h1:'Your private ride <em>to &amp; from</em> Logan.',lead:'A fixed upfront price, booked in advance — and always below Uber and Lyft.',t1:'Fixed price · no surge',t2:'Comfort or XL up to 7',t3:'Free cancellation up to 48h',
+ en:{nav_book:'Book a ride',inst_t:'Install the Logan Private Car app',inst_s:'Book your next airport ride in two taps.',inst_go:'Install',ios_h:'Add the app to your Home Screen',ios_1:'Tap the Share button',ios_2:'Scroll down and tap <b>Add to Home Screen</b>',ios_3:'Tap <b>Add</b> — the Logan Private Car icon appears next to your other apps',ios_ok:'Got it',eyebrow:'Boston Logan · Private transfers',h1:'Your private ride <em>to &amp; from</em> Logan.',lead:'A fixed upfront price, booked in advance — and always below Uber and Lyft.',t1:'Fixed price · no surge',t2:'Comfort or XL up to 7',t3:'Free cancellation up to 48h',
   step1:'Your trip',step2:'Choose your car',step3:'Your details',to:'To Logan',from:'From Logan',pickup:'Pickup address',dropoff:'Drop-off address',addr_ph:'Start typing your address…',air_to:'Drop-off',air_from:'Pickup',airport:'Boston Logan International Airport (BOS)',
   date:'Date',time:'Pickup time',time_from:'Pickup time at Logan',pax:'Passengers',bags:'Bags',see:'See prices',area_note:'We only drive between Logan Airport and Greater Boston, Rhode Island and Southern New Hampshire.',
   comfort_d:'Premium sedan ride · up to 4 passengers',xl_d:'Spacious SUV · up to 7 passengers',fixed:'fixed price',save:'Save ~',comp_note:'*Estimated prices for the same scheduled trip on Uber and Lyft, based on typical published rates. Actual prices vary.',
@@ -374,7 +392,7 @@ var I18N = {
   cancelled:'Payment was cancelled — nothing was charged.',contact:'Questions? Text us at ',
   e_addr:'Please choose your address from the suggestions list.',e_out:'Sorry — we only drive between Logan Airport and Greater Boston, Rhode Island and Southern New Hampshire. Please try another address.',e_airport:'That address is the airport itself. Please enter the other end of your trip.',
   e_time:'Please choose a pickup at least {h} hours from now.',e_pax:'More than 4 passengers? Please choose XL.',e_contact:'Please check your name, mobile phone and email.',e_agree:'Please accept the booking policy to continue.',e_server:'Something went wrong. Please try again in a moment.',e_expired:'Your price expired. Please check prices again.',e_slow:'Too many requests — please wait a minute.'},
- pt:{nav_book:'Reservar',eyebrow:'Boston Logan · Transfer particular',h1:'Sua corrida particular <em>de e para</em> o Logan.',lead:'Preço fixo, combinado antes, agendado com antecedência — e sempre abaixo da Uber e da Lyft.',t1:'Preço fixo · sem tarifa dinâmica',t2:'Comfort ou XL até 7',t3:'Cancelamento grátis até 48h',
+ pt:{nav_book:'Reservar',inst_t:'Instale o app Logan Private Car',inst_s:'Reserve sua próxima corrida para o aeroporto em dois toques.',inst_go:'Instalar',ios_h:'Adicione o app à Tela de Início',ios_1:'Toque no botão Compartilhar',ios_2:'Role para baixo e toque em <b>Adicionar à Tela de Início</b>',ios_3:'Toque em <b>Adicionar</b> — o ícone do Logan Private Car aparece junto com os seus outros apps',ios_ok:'Entendi',eyebrow:'Boston Logan · Transfer particular',h1:'Sua corrida particular <em>de e para</em> o Logan.',lead:'Preço fixo, combinado antes, agendado com antecedência — e sempre abaixo da Uber e da Lyft.',t1:'Preço fixo · sem tarifa dinâmica',t2:'Comfort ou XL até 7',t3:'Cancelamento grátis até 48h',
   step1:'Sua viagem',step2:'Escolha o carro',step3:'Seus dados',to:'Para o Logan',from:'Do Logan',pickup:'Endereço de embarque',dropoff:'Endereço de destino',addr_ph:'Comece a digitar seu endereço…',air_to:'Destino',air_from:'Embarque',airport:'Aeroporto Internacional Logan de Boston (BOS)',
   date:'Data',time:'Horário de embarque',time_from:'Horário de embarque no Logan',pax:'Passageiros',bags:'Malas',see:'Ver preços',area_note:'Fazemos apenas viagens entre o Aeroporto Logan e a Grande Boston, Rhode Island e o sul de New Hampshire.',
   comfort_d:'Sedã confortável · até 4 passageiros',xl_d:'SUV espaçoso · até 7 passageiros',fixed:'preço fixo',save:'Economize ~',comp_note:'*Preços estimados da mesma viagem agendada na Uber e na Lyft, com base em tarifas públicas típicas. Os valores reais variam.',
@@ -558,6 +576,34 @@ $('payBtn').addEventListener('click',function(){
 function renderContact(){ var c=$('contact'); if(CFG.publicPhone){ c.classList.remove('hide'); c.innerHTML=''; c.appendChild(document.createTextNode(t('contact'))); var a=document.createElement('a'); a.href='sms:'+CFG.publicPhone; a.textContent=CFG.publicPhone; c.appendChild(a); } }
 fetch('/api/config').then(function(r){return r.json();}).then(function(c){ for(var k in c) CFG[k]=c[k]; if(c.instagram){ var ig=$('igLink'); ig.href='https://instagram.com/'+c.instagram; ig.textContent='@'+c.instagram+' →'; } renderContact(); }).catch(function(){});
 if(/[?&]cancelled=1/.test(location.search)) $('cancelBanner').classList.remove('hide');
+
+// ---- app instalável (PWA) ----
+(function(){
+  var btn=$('installBtn'), deferred=null;
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  var ua=navigator.userAgent||'';
+  var ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('/sw.js').catch(function(){}); }); }
+  if(standalone) return;
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; btn.classList.remove('hide'); });
+  window.addEventListener('appinstalled',function(){ btn.classList.add('hide'); deferred=null; });
+  if(ios) btn.classList.remove('hide');
+  var share='<span class="ico"><svg width="14" height="16" viewBox="0 0 14 18" fill="none" stroke="#4aa3ff" stroke-width="1.8"><path d="M7 1v11M3 5l4-4 4 4M2 9H1v8h12V9h-1"/></svg></span>';
+  function iosSheet(){
+    var d=document.createElement('div'); d.className='sheet';
+    d.innerHTML='<div><h3></h3><ol><li></li><li></li><li></li></ol><button type="button" class="btn" style="margin-top:0"></button></div>';
+    d.querySelector('h3').textContent=t('ios_h');
+    var li=d.querySelectorAll('li'); li[0].innerHTML=t('ios_1')+' '+share; li[1].innerHTML=t('ios_2'); li[2].innerHTML=t('ios_3');
+    var ok=d.querySelector('button'); ok.textContent=t('ios_ok');
+    function close(){ d.remove(); }
+    ok.addEventListener('click',close); d.addEventListener('click',function(e){ if(e.target===d) close(); });
+    document.body.appendChild(d);
+  }
+  btn.addEventListener('click',function(){
+    if(deferred){ deferred.prompt(); deferred.userChoice.then(function(){ deferred=null; }); return; }
+    if(ios) iosSheet();
+  });
+})();
 
 applyLang();
 })();
