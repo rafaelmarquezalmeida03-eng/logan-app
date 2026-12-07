@@ -421,7 +421,7 @@ app.post('/api/quote', rateLimit, async (req, res) => {
     const A = C.serviceArea;
     const forced = A.extraAllowedTowns.includes(town);
     if (A.blockedTowns.includes(town)) return res.json({ error: 'out_of_area' });
-    if (!forced && (state !== A.state || loc.latitude > A.maxLat || loc.longitude < A.minLon)) return res.json({ error: 'out_of_area' });
+    if (!forced && (!A.states.includes(state) || loc.latitude < A.minLat || loc.latitude > A.maxLat || loc.longitude < A.minLon || loc.longitude > A.maxLon)) return res.json({ error: 'out_of_area' });
     const r = await gLoopRoute({ latitude: loc.latitude, longitude: loc.longitude }, direction);
     if (r.legMiles < A.minLegMiles) return res.json({ error: 'is_airport' });
     if (!forced && r.legMiles > A.maxLegMiles) return res.json({ error: 'out_of_area' });
@@ -627,7 +627,7 @@ app.get('/terms', (req, res) => res.send(page('Terms & Conditions', `<h1>Terms &
 <p class="muted">These Terms &amp; Conditions apply to ${esc(C.businessName)}.</p><div class="card">
 <p class="muted">Last updated: ${LEGAL_DATE}</p>
 <h2>Bookings</h2>
-<p>Rides are by advance booking only, between Boston Logan Airport and Greater Boston / South Shore. A 35% deposit is charged when you book. If you cancel at least 48 hours before pickup, the deposit is refunded; within 48 hours it is non-refundable. The balance is due after the ride by card (charged to the card on file), cash, Zelle, Cash App or Venmo.</p>
+<p>Rides are by advance booking only, between Boston Logan Airport and Greater Boston, Rhode Island and Southern New Hampshire. A 35% deposit is charged when you book. If you cancel at least 48 hours before pickup, the deposit is refunded; within 48 hours it is non-refundable. The balance is due after the ride by card (charged to the card on file), cash, Zelle, Cash App or Venmo.</p>
 <h2>SMS Terms</h2>
 <p><strong>Program:</strong> ${esc(C.businessName)} booking notifications.</p>
 <p><strong>How you opt in:</strong> by checking the optional box “Text me my booking confirmation and ride updates” on our booking form. Consent is not a condition of booking.</p>
