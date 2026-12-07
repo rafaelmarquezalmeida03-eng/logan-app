@@ -202,6 +202,86 @@ function notifyClient(pi, req) {
   return sendSms(m.phone, body);
 }
 
+// ---------- E-mail (Brevo) ----------
+const EMAIL_FROM = (env.EMAIL_FROM || '').trim();
+const OWNER_EMAIL = (env.OWNER_EMAIL || EMAIL_FROM).trim();
+async function sendEmail(to, subject, html, replyTo) {
+  const key = (env.BREVO_API_KEY || '').trim();
+  if (!key || !EMAIL_FROM || !to) { const msg = 'E-mail não configurado (falta BREVO_API_KEY, EMAIL_FROM ou destinatário)'; console.warn(msg); return { ok: false, error: msg }; }
+  try {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': key, 'Content-Type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sender: { name: C.businessName, email: EMAIL_FROM },
+        to: [{ email: to }], subject, htmlContent: html,
+        replyTo: { email: replyTo || EMAIL_FROM },
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error('Brevo erro', r.status, j.code, j.message); return { ok: false, error: `Brevo ${r.status} · ${j.code || ''} · ${j.message || ''}` }; }
+    console.log('E-mail enviado', j.messageId);
+    return { ok: true, id: j.messageId };
+  } catch (e) { console.error('Brevo falhou', e.message); return { ok: false, error: e.message }; }
+}
+function emailLayout(title, intro, rows, button, footer) {
+  const tr = rows.map(([k, v]) => `<tr><td style="padding:9px 0;color:#8a857c;border-bottom:1px solid #eee;font-size:14px">${esc(k)}</td><td style="padding:9px 0;text-align:right;border-bottom:1px solid #eee;font-size:14px;color:#1a1a1a">${v}</td></tr>`).join('');
+  const btn = button ? `<p style="margin:24px 0 8px"><a href="${esc(button.url)}" style="display:inline-block;background:#c9a96e;color:#16130d;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:10px">${esc(button.label)}</a></p>` : '';
+  return `<!doctype html><html><body style="margin:0;background:#f4f1ea;font-family:Arial,Helvetica,sans-serif">
+<div style="max-width:560px;margin:0 auto;padding:28px 16px">
+<div style="font:600 20px Georgia,serif;color:#16130d;letter-spacing:.04em;margin-bottom:18px">✦ ${esc(C.businessName)}</div>
+<div style="background:#fff;border-radius:16px;padding:26px;border:1px solid #e8e2d6">
+<h1 style="font:500 26px Georgia,serif;margin:0 0 8px;color:#16130d">${esc(title)}</h1>
+<p style="margin:0 0 16px;color:#555;font-size:15px;line-height:1.5">${intro}</p>
+<table style="width:100%;border-collapse:collapse">${tr}</table>${btn}
+${footer ? `<p style="color:#8a857c;font-size:13px;line-height:1.5;margin:16px 0 0">${footer}</p>` : ''}
+</div>
+<p style="color:#8a857c;font-size:13px;text-align:center;margin-top:18px">📷 <a href="https://instagram.com/${esc(C.instagram)}" style="color:#9a7b45">@${esc(C.instagram)}</a> · Vanessa Marquez Photography</p>
+</div></body></html>`;
+}
+const tripText = (m) => m.direction === 'to' ? `${m.address} → Logan (BOS)` : `Logan (BOS) → ${m.address}`;
+function emailClientBooked(pi, req) {
+  const m = pi.metadata; const pt = m.lang === 'pt';
+  const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
+  const rows = pt
+    ? [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', esc(tripText(m))], ['Carro', `${vehLabel(m.vehicle)} · ${esc(m.pax)} pass.`], ['Total', money(m.total)], ['Sinal pago', money(m.deposit) + ' ✓'], ['Restante após a corrida', money(bal)]]
+    : [['Pickup', esc(fmtWhen(new Date(m.pickup_utc), 'en'))], ['Trip', esc(tripText(m))], ['Car', `${vehLabel(m.vehicle)} · ${esc(m.pax)} pax`], ['Ride total', money(m.total)], ['Deposit paid', money(m.deposit) + ' ✓'], ['Balance after ride', money(bal)]];
+  return sendEmail(m.email,
+    pt ? `Reserva confirmada · ${fmtWhen(new Date(m.pickup_utc), 'pt')}` : `You're booked · ${fmtWhen(new Date(m.pickup_utc), 'en')}`,
+    emailLayout(pt ? 'Reserva confirmada' : "You're booked",
+      pt ? `Olá, ${esc(m.name)}! Sua corrida está confirmada.` : `Hi ${esc(m.name)}, your ride is confirmed.`,
+      rows, { url: manageUrl(pi.id, req), label: pt ? 'Ver ou cancelar minha reserva' : 'View or cancel my booking' },
+      pt ? 'Cancelamento com devolução do sinal até 48 horas antes do embarque. Depois disso, o sinal não é devolvido. Dúvidas? É só responder este e-mail.'
+         : 'Free cancellation (deposit refunded) up to 48 hours before pickup. After that, the deposit is non-refundable. Questions? Just reply to this email.'));
+}
+function emailClientCancelled(m, refunded) {
+  const pt = m.lang === 'pt';
+  return sendEmail(m.email,
+    pt ? 'Reserva cancelada' : 'Booking cancelled',
+    emailLayout(pt ? 'Reserva cancelada' : 'Booking cancelled',
+      pt ? `Olá, ${esc(m.name)}. Sua reserva foi cancelada.` : `Hi ${esc(m.name)}, your booking was cancelled.`,
+      [[pt ? 'Horário' : 'Pickup', esc(fmtWhen(new Date(m.pickup_utc), m.lang))], [pt ? 'Viagem' : 'Trip', esc(tripText(m))],
+       [pt ? 'Sinal' : 'Deposit', refunded ? (pt ? `${money(m.deposit)} devolvido` : `${money(m.deposit)} refunded`) : (pt ? `${money(m.deposit)} não devolvido` : `${money(m.deposit)} non-refundable`)]],
+      null,
+      refunded ? (pt ? 'A devolução pode levar de 5 a 10 dias para aparecer no seu cartão.' : 'The refund may take 5–10 days to appear on your card.')
+               : (pt ? 'O cancelamento foi feito com menos de 48 horas de antecedência.' : 'The booking was cancelled less than 48 hours before pickup.')));
+}
+function emailOwnerBooked(pi) {
+  const m = pi.metadata;
+  const rows = [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', `${vehLabel(m.vehicle)} · ${esc(tripText(m))}`], ['Cliente', `${esc(m.name)} · ${esc(m.phone)} · ${esc(m.email)}`],
+    ['Detalhes', `${esc(m.pax)} pass. · ${esc(m.bags)} malas${m.flight ? ' · Voo ' + esc(m.flight) : ''}${m.terminal ? ' · Term. ' + esc(m.terminal) : ''}`],
+    ['Valores', `Total ${money(m.total)} · Sinal ${money(m.deposit)} ✓`], ['Restante', esc(METHOD[m.balance_method] || m.balance_method)]];
+  if (m.notes) rows.push(['Obs.', esc(m.notes)]);
+  return sendEmail(OWNER_EMAIL, `🚗 Nova reserva · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
+    emailLayout('Nova reserva', 'Chegou uma reserva nova com o sinal pago.', rows, { url: baseUrl() + '/admin', label: 'Abrir o painel' }, ''), m.email);
+}
+function emailOwnerCancelled(m, refunded, by) {
+  return sendEmail(OWNER_EMAIL, `❌ Cancelamento · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
+    emailLayout('Reserva cancelada', `Cancelada ${by === 'client' ? 'pelo cliente' : 'por você'}.`,
+      [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', `${vehLabel(m.vehicle)} · ${esc(tripText(m))}`], ['Cliente', `${esc(m.name)} · ${esc(m.phone)}`], ['Sinal', refunded ? `${money(m.deposit)} devolvido` : `${money(m.deposit)} fica com você`]],
+      null, ''), m.email);
+}
+
 async function handlePaid(piId, req) {
   let pi = await stripe.paymentIntents.retrieve(piId);
   const m = pi.metadata || {};
@@ -210,6 +290,8 @@ async function handlePaid(piId, req) {
   pi = await stripe.paymentIntents.update(pi.id, { metadata: { notified: '1' } });
   try { await notifyOwner(pi); } catch (e) { console.error(e); }
   try { await notifyClient(pi, req); } catch (e) { console.error(e); }
+  try { await emailClientBooked(pi, req); } catch (e) { console.error(e); }
+  try { await emailOwnerBooked(pi); } catch (e) { console.error(e); }
   return pi;
 }
 
@@ -221,6 +303,8 @@ async function cancelBooking(pi, by) {
   let refunded = 'no';
   if (hours >= C.booking.refundHours) { await stripe.refunds.create({ payment_intent: pi.id }); refunded = 'yes'; }
   const upd = await stripe.paymentIntents.update(pi.id, { metadata: { status: 'cancelled', refunded, cancelled_by: by, cancelled_at: new Date().toISOString() } });
+  emailClientCancelled(m, refunded === 'yes').catch(() => {});
+  emailOwnerCancelled(m, refunded === 'yes', by).catch(() => {});
   return { pi: upd, refunded: refunded === 'yes' };
 }
 
@@ -671,6 +755,7 @@ ${m.status === 'cancelled' ? `<p class="muted">Cancelada ${m.cancelled_by === 'c
     const msg = req.query.err ? `<p class="err">${esc(req.query.err)}</p>` : '';
     res.send(page('Painel', `<h1>Painel do motorista</h1>${msg}
 <div class="card"><strong>📱 Teste de SMS</strong><p class="muted" style="font-size:14px">Manda uma mensagem de teste para o seu celular (${esc(e164(env.OWNER_PHONE) || 'OWNER_PHONE não configurado')}) e mostra o resultado na tela.</p><form method="post" action="/admin/sms-test"><button class="btn small" type="submit">Testar SMS</button></form></div>
+<div class="card"><strong>✉️ Teste de e-mail</strong><p class="muted" style="font-size:14px">Manda um e-mail de teste para ${esc(OWNER_EMAIL || 'EMAIL_FROM não configurado')}.</p><form method="post" action="/admin/email-test"><button class="btn small" type="submit">Testar e-mail</button></form></div>
 <div class="card"><strong>📅 Agenda no iPhone</strong><p class="muted" style="font-size:14px">Ajustes → Calendário → Contas → Adicionar Conta → Outra → <em>Adicionar Calendário Assinado</em> e cole o link abaixo (faça só uma vez).</p><input readonly value="${esc(calUrl)}" onclick="this.select()"></div>
 <h2 style="margin-top:30px">Próximas corridas (${upcoming.length})</h2>${upcoming.map(card).join('') || '<p class="muted">Nenhuma corrida agendada.</p>'}
 <h2 style="margin-top:30px">Histórico</h2>${past.map(card).join('') || '<p class="muted">Nada ainda.</p>'}`, 'pt'));
@@ -693,6 +778,15 @@ app.post('/admin/sms-test', async (req, res) => {
     ? `<div class="card"><h2 class="ok">Enviado ✓</h2><p class="muted">O Twilio aceitou a mensagem (situação: ${esc(r.status)}). Ela deve chegar no seu celular em alguns segundos. Se não chegar em 2 minutos, abra o Twilio em Monitor → Logs → Messaging para ver o motivo.</p></div>`
     : `<div class="card"><h2 style="color:var(--bad)">Não foi enviado ✗</h2><p><strong>Motivo técnico:</strong> ${esc(r.error)}</p>${SMS_HELP[r.code] ? `<p class="muted">${esc(SMS_HELP[r.code])}</p>` : ''}<p class="muted" style="font-size:14px">Mande uma foto desta tela para o Claude.</p></div>`;
   res.send(page('Teste de SMS', `<h1>Teste de SMS</h1>${box}<div class="actions"><a class="btn ghost" href="/admin">Voltar ao painel</a></div>`, 'pt'));
+});
+
+app.post('/admin/email-test', async (req, res) => {
+  if (!isAdmin(req)) return res.redirect('/admin');
+  const r = await sendEmail(OWNER_EMAIL, `✅ Teste do site ${C.businessName}`, emailLayout('Teste de e-mail', 'Se você está lendo isto, os e-mails do site estão funcionando.', [], null, ''));
+  const box = r.ok
+    ? `<div class="card"><h2 class="ok">Enviado ✓</h2><p class="muted">Confira a caixa de entrada (e o spam) de ${esc(OWNER_EMAIL)}.</p></div>`
+    : `<div class="card"><h2 style="color:var(--bad)">Não foi enviado ✗</h2><p><strong>Motivo técnico:</strong> ${esc(r.error)}</p><p class="muted" style="font-size:14px">Mande uma foto desta tela para o Claude.</p></div>`;
+  res.send(page('Teste de e-mail', `<h1>Teste de e-mail</h1>${box}<div class="actions"><a class="btn ghost" href="/admin">Voltar ao painel</a></div>`, 'pt'));
 });
 
 app.post('/admin/finish', async (req, res) => {
@@ -728,6 +822,6 @@ app.use((req, res) => res.status(404).send(page('404', '<h1>Page not found</h1><
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Site no ar na porta ${PORT}`);
-  ['STRIPE_SECRET_KEY', 'GOOGLE_MAPS_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM', 'OWNER_PHONE', 'ADMIN_PASSWORD', 'BASE_URL']
+  ['STRIPE_SECRET_KEY', 'GOOGLE_MAPS_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM', 'OWNER_PHONE', 'ADMIN_PASSWORD', 'BASE_URL', 'BREVO_API_KEY', 'EMAIL_FROM']
     .filter((k) => !env[k]).forEach((k) => console.warn('⚠️  Falta configurar: ' + k));
 });
