@@ -53,10 +53,12 @@ module.exports = {
 
   // ÁREA DE ATENDIMENTO — só Massachusetts, ao sul da I-90 / dentro da I-95 até a South Shore
   serviceArea: {
-    state: 'MA',
-    maxLat: 42.40,       // não passa muito ao norte de Boston (Cambridge entra)
-    minLon: -71.32,      // não passa muito a oeste da I-95 (Wellesley entra)
-    maxLegMiles: 50,     // distância máxima entre o cliente e o Logan
+    states: ['MA', 'RI', 'NH'],
+    minLat: 41.40,       // sul: Newport, Fall River, New Bedford
+    maxLat: 42.95,       // norte: Nashua, Derry (NH)
+    minLon: -71.70,      // oeste: Marlborough, Milford, Providence, Warwick
+    maxLon: -69.90,      // leste: Cape Cod (Barnstable)
+    maxLegMiles: 85,     // distância máxima entre o cliente e o Logan
     minLegMiles: 1.5,    // endereço dentro do aeroporto não vale
     extraAllowedTowns: [],  // ex.: ['Framingham'] para liberar uma cidade
     blockedTowns: [],       // ex.: ['Revere'] para bloquear uma cidade
