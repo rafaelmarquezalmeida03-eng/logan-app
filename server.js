@@ -18,6 +18,7 @@ const TZ = 'America/New_York';
 
 const app = express();
 app.set('trust proxy', true);
+require('./pwa')(app, C); // app instalável (ícone na tela do celular)
 
 // ---------- helpers ----------
 const hmac = (s) => crypto.createHmac('sha256', SECRET).update(String(s)).digest('hex');
