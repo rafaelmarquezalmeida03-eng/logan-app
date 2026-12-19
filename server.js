@@ -110,30 +110,46 @@ async function gLoopRoute(latLng, direction) {
   const r = j.routes && j.routes[0];
   if (!r || !r.legs || r.legs.length < 3) throw new Error('No route');
   const MI = 1609.344;
-  const leg = r.legs[1]; // trecho do cliente: casa→Logan ou Logan→casa do cliente
-  return { loopMiles: r.distanceMeters / MI, legMiles: leg.distanceMeters / MI, legMinutes: Math.round(parseInt(leg.duration, 10) / 60) };
+  const leg = r.legs[1]; // trecho do cliente: casa do cliente→Logan ou Logan→casa do cliente
+  // deslocamento: sua casa→cliente (indo para o Logan) ou cliente→sua casa (vindo do Logan)
+  const desloc = direction === 'to' ? r.legs[0] : r.legs[2];
+  return { legMiles: leg.distanceMeters / MI, deslocMiles: desloc.distanceMeters / MI, legMinutes: Math.round(parseInt(leg.duration, 10) / 60) };
 }
 
-// ---------- preços ----------
-function competitorPrices(legMiles) {
-  const k = C.competitors;
-  const uberX = k.uberXBase + k.uberXPerMile * legMiles;
-  const c = uberX * k.comfortMultiplier + k.reservationFee;
-  const x = uberX * k.xlMultiplier + k.reservationFee;
-  return {
-    comfort: { uber: Math.round(c), lyft: Math.round(c * k.lyftFactor) },
-    xl: { uber: Math.round(x), lyft: Math.round(x * k.lyftFactor) },
-  };
+// ---------- preços (os números ficam em config.js → PRECO) ----------
+function ourPrices(legMiles, deslocMiles) {
+  const P = C.PRECO;
+  const desloc = Math.max(0, deslocMiles - P.franquiaDesloc);
+  const meuCusto = P.base + P.porMilhaCorrida * legMiles + P.porMilhaDesloc * desloc;
+  const uberEstimado = P.uberBase + P.uberPorMilha * legMiles;
+  const comfort = Math.max(P.minimo, Math.round(Math.min(meuCusto, P.fatorUber * uberEstimado)));
+  const xl = Math.round(comfort * P.multiplicadorXL);
+  return { comfort, xl, uber: { comfort: Math.round(uberEstimado), xl: Math.round(uberEstimado * P.uberXL) } };
 }
-function ourPrices(loopMiles, legMiles, town) {
-  const P = C.pricing;
-  const comp = competitorPrices(legMiles);
-  let comfort = P.townOverrides[town] != null ? P.townOverrides[town] : Math.max(P.minimumPrice, loopMiles * P.ratePerLoopMile);
-  let xl = comfort * P.xlMultiplier;
-  comfort = Math.min(comfort, Math.min(comp.comfort.uber, comp.comfort.lyft) * P.maxShareOfCompetitor);
-  xl = Math.min(xl, Math.min(comp.xl.uber, comp.xl.lyft) * P.maxShareOfCompetitor);
-  return { comfort: Math.round(comfort), xl: Math.round(xl), comp };
+const round2 = (n) => Math.round(n * 100) / 100;
+// Valores de uma reserva (com ou sem volta). Desconto e sinal calculados sobre o total.
+function bookingAmounts(t1, t2) {
+  const P = C.PRECO;
+  if (t2 == null) { const dep = round2(t1 * P.sinal); return { total: t1, deposit: dep, discount: 0, l1Total: t1, l1Deposit: dep }; }
+  const sub = t1 + t2;
+  const total = round2(sub * (1 - P.descontoIdaVolta));
+  const deposit = round2(total * P.sinal);
+  const l1Total = round2(t1 * (1 - P.descontoIdaVolta));
+  const l1Deposit = round2(l1Total * P.sinal);
+  return { total, deposit, discount: round2(sub - total), l1Total, l1Deposit, subtotal: sub };
 }
+// As corridas de uma reserva: 1 (só ida) ou 2 (ida e volta). Reservas antigas continuam funcionando.
+function rides(m) {
+  const opp = m.direction === 'to' ? 'from' : 'to';
+  if (m.round_trip !== '1') return [{ n: 1, direction: m.direction, pickup_utc: m.pickup_utc, leg_min: m.leg_min, flight: m.flight, terminal: m.terminal, total: Number(m.total), deposit: Number(m.deposit), paid: m.status === 'completed' ? m.balance_paid : '', cancelled: m.status === 'cancelled' }];
+  const t1 = Number(m.l1_total), d1 = Number(m.l1_deposit);
+  return [
+    { n: 1, direction: m.direction, pickup_utc: m.pickup_utc, leg_min: m.leg_min, flight: m.flight, terminal: m.terminal, total: t1, deposit: d1, paid: m.l1_paid || '', cancelled: m.status === 'cancelled' },
+    { n: 2, direction: opp, pickup_utc: m.r_pickup_utc, leg_min: m.r_leg_min, flight: m.r_flight, terminal: '', total: round2(Number(m.total) - t1), deposit: round2(Number(m.deposit) - d1), paid: m.status === 'completed' && m.r_cancelled !== '1' ? m.balance_paid : '', cancelled: m.status === 'cancelled' || m.r_cancelled === '1' },
+  ];
+}
+// Próxima corrida ainda pendente (para cancelamento e finalização)
+const nextRide = (m) => rides(m).find((r) => !r.paid && !r.cancelled) || null;
 function signQuote(q) { const d = Buffer.from(JSON.stringify(q)).toString('base64url'); return d + '.' + hmac(d); }
 function verifyQuote(token) {
   if (!token || typeof token !== 'string') return null;
@@ -174,32 +190,32 @@ const routeLabel = (m, lang) => {
 };
 const METHOD = { card: 'Cartão (automático)', cash: 'Dinheiro', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' };
 
+// Uma linha por corrida, para o aviso do motorista
+const rideTitlePt = (m, r) => (m.round_trip === '1' ? (r.n === 1 ? 'IDA' : 'VOLTA') + ' · ' : '') + (r.direction === 'to' ? 'Para o Logan' : 'Do Logan');
+const flightTxt = (r) => `${r.flight ? 'Voo ' + r.flight : ''}${r.terminal ? (r.flight ? ' · ' : '') + 'Term. ' + r.terminal : ''}`;
 async function notifyOwner(pi) {
   const m = pi.metadata;
-  const when = fmtWhen(new Date(m.pickup_utc), 'pt');
-  const lines = [
-    '🚗 NOVA RESERVA',
-    `${vehLabel(m.vehicle)} · ${m.direction === 'to' ? 'Para o Logan' : 'Do Logan'}`,
-    when,
-    `${m.direction === 'to' ? 'Buscar' : 'Deixar'}: ${m.address}`,
-    `${m.name} · ${m.phone}`,
-    `${m.pax} pass. · ${m.bags} malas${m.flight ? ' · Voo ' + m.flight : ''}${m.terminal ? ' · Term. ' + m.terminal : ''}`,
-    `Total ${money(m.total)} · Sinal ${money(m.deposit)} pago ✅`,
-    `Restante: ${METHOD[m.balance_method] || m.balance_method}`,
-  ];
+  const lines = [m.round_trip === '1' ? '🚗 NOVA RESERVA · IDA E VOLTA' : '🚗 NOVA RESERVA', `${vehLabel(m.vehicle)} · ${m.name} · ${m.phone}`, `Endereço: ${m.address}`];
+  for (const r of rides(m)) {
+    lines.push(`${rideTitlePt(m, r)}: ${fmtWhen(new Date(r.pickup_utc), 'pt')}${r.flight || r.terminal ? ' · ' + flightTxt(r) : ''}`);
+  }
+  lines.push(`${m.pax} pass. · ${m.bags} malas`);
+  lines.push(`Total ${money(m.total)}${Number(m.discount) ? ' (desc. ida e volta −' + money(m.discount) + ')' : ''} · Sinal ${money(m.deposit)} pago ✅`);
+  lines.push(`Restante: ${METHOD[m.balance_method] || m.balance_method}`);
   if (m.notes) lines.push('Obs: ' + m.notes);
   if (BASE_URL) lines.push(BASE_URL + '/admin');
   return sendSms(env.OWNER_PHONE, lines.join('\n'));
 }
 
-// SMS de confirmação para o cliente, com o link para ver ou cancelar
+// SMS de confirmação para o cliente, com o link para ver ou cancelar (sem número de voo)
 function notifyClient(pi, req) {
   const m = pi.metadata;
   if (m.sms_ok !== '1') return { ok: false, error: 'cliente não aceitou SMS' };
-  const when = fmtWhen(new Date(m.pickup_utc), m.lang);
-  const body = m.lang === 'pt'
-    ? `${C.businessName}: reserva confirmada! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}. Total ${money(m.total)} (sinal ${money(m.deposit)} pago). Ver ou cancelar: ${manageUrl(pi.id, req)} Responda STOP para sair.`
-    : `${C.businessName}: you're booked! ${when} · ${vehLabel(m.vehicle)} · ${routeLabel(m, 'en')}. Total ${money(m.total)} (deposit ${money(m.deposit)} paid). View or cancel: ${manageUrl(pi.id, req)} Reply STOP to opt out.`;
+  const pt = m.lang === 'pt';
+  const parts = rides(m).map((r) => `${m.round_trip === '1' ? (pt ? (r.n === 1 ? 'Ida ' : 'Volta ') : (r.n === 1 ? 'Outbound ' : 'Return ')) : ''}${fmtWhen(new Date(r.pickup_utc), m.lang)} · ${routeLabel({ ...m, direction: r.direction }, m.lang)}`).join(' | ');
+  const body = pt
+    ? `${C.businessName}: reserva confirmada! ${vehLabel(m.vehicle)} · ${parts}. Total ${money(m.total)} (sinal ${money(m.deposit)} pago). Ver ou cancelar: ${manageUrl(pi.id, req)} Responda STOP para sair.`
+    : `${C.businessName}: you're booked! ${vehLabel(m.vehicle)} · ${parts}. Total ${money(m.total)} (deposit ${money(m.deposit)} paid). View or cancel: ${manageUrl(pi.id, req)} Reply STOP to opt out.`;
   return sendSms(m.phone, body);
 }
 
@@ -240,46 +256,59 @@ ${footer ? `<p style="color:#8a857c;font-size:13px;line-height:1.5;margin:16px 0
 <p style="color:#8a857c;font-size:13px;text-align:center;margin-top:18px">📷 <a href="https://instagram.com/${esc(C.instagram)}" style="color:#9a7b45">@${esc(C.instagram)}</a> · Vanessa Marquez Photography</p>
 </div></body></html>`;
 }
-const tripText = (m) => m.direction === 'to' ? `${m.address} → Logan (BOS)` : `Logan (BOS) → ${m.address}`;
+const tripText = (m, dir) => ((dir || m.direction) === 'to' ? `${m.address} → Logan (BOS)` : `Logan (BOS) → ${m.address}`);
+// Linhas das corridas para os e-mails (ida e volta aparecem separadas)
+function rideRows(m, lang, owner) {
+  const pt = lang === 'pt'; const rt = m.round_trip === '1';
+  const out = [];
+  for (const r of rides(m)) {
+    const tag = rt ? (pt ? (r.n === 1 ? 'Ida · ' : 'Volta · ') : (r.n === 1 ? 'Outbound · ' : 'Return · ')) : '';
+    out.push([tag + (pt ? 'Horário' : 'Pickup'), esc(fmtWhen(new Date(r.pickup_utc), lang))]);
+    out.push([tag + (pt ? 'Viagem' : 'Trip'), esc(tripText(m, r.direction)) + (owner && (r.flight || r.terminal) ? ' · ' + esc(flightTxt(r)) : '')]);
+  }
+  return out;
+}
+const discountRow = (m, pt) => (Number(m.discount) ? [[pt ? 'Desconto ida e volta (10%)' : 'Round-trip discount (10%)', '−' + money(m.discount)]] : []);
 function emailClientBooked(pi, req) {
   const m = pi.metadata; const pt = m.lang === 'pt';
-  const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
-  const rows = pt
-    ? [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', esc(tripText(m))], ['Carro', `${vehLabel(m.vehicle)} · ${esc(m.pax)} pass.`], ['Total', money(m.total)], ['Sinal pago', money(m.deposit) + ' ✓'], ['Restante após a corrida', money(bal)]]
-    : [['Pickup', esc(fmtWhen(new Date(m.pickup_utc), 'en'))], ['Trip', esc(tripText(m))], ['Car', `${vehLabel(m.vehicle)} · ${esc(m.pax)} pax`], ['Ride total', money(m.total)], ['Deposit paid', money(m.deposit) + ' ✓'], ['Balance after ride', money(bal)]];
+  const bal = round2(Number(m.total) - Number(m.deposit));
+  const rows = [...rideRows(m, m.lang, false),
+    [pt ? 'Carro' : 'Car', `${vehLabel(m.vehicle)} · ${esc(m.pax)} ${pt ? 'pass.' : 'pax'}`], ...discountRow(m, pt),
+    [pt ? 'Total' : 'Total', money(m.total)], [pt ? 'Sinal pago' : 'Deposit paid', money(m.deposit) + ' ✓'], [pt ? 'Restante após a corrida' : 'Balance after the ride', money(bal)]];
   return sendEmail(m.email,
     pt ? `Reserva confirmada · ${fmtWhen(new Date(m.pickup_utc), 'pt')}` : `You're booked · ${fmtWhen(new Date(m.pickup_utc), 'en')}`,
     emailLayout(pt ? 'Reserva confirmada' : "You're booked",
-      pt ? `Olá, ${esc(m.name)}! Sua corrida está confirmada.` : `Hi ${esc(m.name)}, your ride is confirmed.`,
+      pt ? `Olá, ${esc(m.name)}! ${m.round_trip === '1' ? 'Sua ida e volta está confirmada.' : 'Sua corrida está confirmada.'}` : `Hi ${esc(m.name)}, your ${m.round_trip === '1' ? 'round trip is' : 'ride is'} confirmed.`,
       rows, { url: manageUrl(pi.id, req), label: pt ? 'Ver ou cancelar minha reserva' : 'View or cancel my booking' },
       pt ? 'Cancelamento com devolução do sinal até 48 horas antes do embarque. Depois disso, o sinal não é devolvido. Dúvidas? É só responder este e-mail.'
          : 'Free cancellation (deposit refunded) up to 48 hours before pickup. After that, the deposit is non-refundable. Questions? Just reply to this email.'));
 }
-function emailClientCancelled(m, refunded) {
+function emailClientCancelled(m, refunded, amount, onlyReturn) {
   const pt = m.lang === 'pt';
+  const rs = rides(m); const r = onlyReturn ? rs[1] : rs[0];
   return sendEmail(m.email,
-    pt ? 'Reserva cancelada' : 'Booking cancelled',
-    emailLayout(pt ? 'Reserva cancelada' : 'Booking cancelled',
-      pt ? `Olá, ${esc(m.name)}. Sua reserva foi cancelada.` : `Hi ${esc(m.name)}, your booking was cancelled.`,
-      [[pt ? 'Horário' : 'Pickup', esc(fmtWhen(new Date(m.pickup_utc), m.lang))], [pt ? 'Viagem' : 'Trip', esc(tripText(m))],
-       [pt ? 'Sinal' : 'Deposit', refunded ? (pt ? `${money(m.deposit)} devolvido` : `${money(m.deposit)} refunded`) : (pt ? `${money(m.deposit)} não devolvido` : `${money(m.deposit)} non-refundable`)]],
+    pt ? (onlyReturn ? 'Volta cancelada' : 'Reserva cancelada') : (onlyReturn ? 'Return ride cancelled' : 'Booking cancelled'),
+    emailLayout(pt ? (onlyReturn ? 'Volta cancelada' : 'Reserva cancelada') : (onlyReturn ? 'Return ride cancelled' : 'Booking cancelled'),
+      pt ? `Olá, ${esc(m.name)}. ${onlyReturn ? 'A sua corrida de volta foi cancelada.' : 'Sua reserva foi cancelada.'}` : `Hi ${esc(m.name)}, ${onlyReturn ? 'your return ride was cancelled.' : 'your booking was cancelled.'}`,
+      [...(onlyReturn ? [[pt ? 'Horário' : 'Pickup', esc(fmtWhen(new Date(r.pickup_utc), m.lang))], [pt ? 'Viagem' : 'Trip', esc(tripText(m, r.direction))]] : rideRows(m, m.lang, false)),
+       [pt ? 'Sinal' : 'Deposit', refunded ? (pt ? `${money(amount)} devolvido` : `${money(amount)} refunded`) : (pt ? `${money(amount)} não devolvido` : `${money(amount)} non-refundable`)]],
       null,
       refunded ? (pt ? 'A devolução pode levar de 5 a 10 dias para aparecer no seu cartão.' : 'The refund may take 5–10 days to appear on your card.')
                : (pt ? 'O cancelamento foi feito com menos de 48 horas de antecedência.' : 'The booking was cancelled less than 48 hours before pickup.')));
 }
 function emailOwnerBooked(pi) {
   const m = pi.metadata;
-  const rows = [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', `${vehLabel(m.vehicle)} · ${esc(tripText(m))}`], ['Cliente', `${esc(m.name)} · ${esc(m.phone)} · ${esc(m.email)}`],
-    ['Detalhes', `${esc(m.pax)} pass. · ${esc(m.bags)} malas${m.flight ? ' · Voo ' + esc(m.flight) : ''}${m.terminal ? ' · Term. ' + esc(m.terminal) : ''}`],
+  const rows = [...rideRows(m, 'pt', true), ['Carro', vehLabel(m.vehicle)], ['Cliente', `${esc(m.name)} · ${esc(m.phone)} · ${esc(m.email)}`],
+    ['Detalhes', `${esc(m.pax)} pass. · ${esc(m.bags)} malas`], ...discountRow(m, true),
     ['Valores', `Total ${money(m.total)} · Sinal ${money(m.deposit)} ✓`], ['Restante', esc(METHOD[m.balance_method] || m.balance_method)]];
   if (m.notes) rows.push(['Obs.', esc(m.notes)]);
-  return sendEmail(OWNER_EMAIL, `🚗 Nova reserva · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
-    emailLayout('Nova reserva', 'Chegou uma reserva nova com o sinal pago.', rows, { url: baseUrl() + '/admin', label: 'Abrir o painel' }, ''), m.email);
+  return sendEmail(OWNER_EMAIL, `🚗 Nova reserva${m.round_trip === '1' ? ' (ida e volta)' : ''} · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
+    emailLayout('Nova reserva', m.round_trip === '1' ? 'Chegou uma reserva de IDA E VOLTA com o sinal pago.' : 'Chegou uma reserva nova com o sinal pago.', rows, { url: baseUrl() + '/admin', label: 'Abrir o painel' }, ''), m.email);
 }
-function emailOwnerCancelled(m, refunded, by) {
-  return sendEmail(OWNER_EMAIL, `❌ Cancelamento · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
-    emailLayout('Reserva cancelada', `Cancelada ${by === 'client' ? 'pelo cliente' : 'por você'}.`,
-      [['Horário', esc(fmtWhen(new Date(m.pickup_utc), 'pt'))], ['Viagem', `${vehLabel(m.vehicle)} · ${esc(tripText(m))}`], ['Cliente', `${esc(m.name)} · ${esc(m.phone)}`], ['Sinal', refunded ? `${money(m.deposit)} devolvido` : `${money(m.deposit)} fica com você`]],
+function emailOwnerCancelled(m, refunded, by, amount, onlyReturn) {
+  return sendEmail(OWNER_EMAIL, `❌ Cancelamento${onlyReturn ? ' da volta' : ''} · ${fmtWhen(new Date(m.pickup_utc), 'pt')} · ${m.name}`,
+    emailLayout(onlyReturn ? 'Volta cancelada' : 'Reserva cancelada', `Cancelada ${by === 'client' ? 'pelo cliente' : 'por você'}.`,
+      [...rideRows(m, 'pt', true), ['Carro', vehLabel(m.vehicle)], ['Cliente', `${esc(m.name)} · ${esc(m.phone)}`], ['Sinal', refunded ? `${money(amount)} devolvido` : `${money(amount)} fica com você`]],
       null, ''), m.email);
 }
 
@@ -297,16 +326,31 @@ async function handlePaid(piId, req) {
 }
 
 // Cancelamento (usado pelo cliente e pelo painel). Devolve o sinal se faltar 48h ou mais.
+// Ida e volta: antes da ida, cancela as duas corridas. Depois da ida feita, cancela só a volta (e devolve só o sinal da volta).
+function cancelPlan(m) {
+  const r = nextRide(m);
+  if (!r) return null;
+  const onlyReturn = m.round_trip === '1' && r.n === 2;
+  const amount = onlyReturn ? r.deposit : Number(m.deposit);
+  const hours = (new Date(r.pickup_utc) - Date.now()) / 36e5;
+  return { ride: r, onlyReturn, amount, hours, refund: hours >= C.booking.refundHours };
+}
 async function cancelBooking(pi, by) {
   const m = pi.metadata;
-  if (m.status !== 'booked') return { pi, refunded: m.refunded === 'yes', already: true };
-  const hours = (new Date(m.pickup_utc) - Date.now()) / 36e5;
+  const plan = m.status === 'booked' ? cancelPlan(m) : null;
+  if (!plan) return { pi, refunded: m.refunded === 'yes', already: true };
   let refunded = 'no';
-  if (hours >= C.booking.refundHours) { await stripe.refunds.create({ payment_intent: pi.id }); refunded = 'yes'; }
-  const upd = await stripe.paymentIntents.update(pi.id, { metadata: { status: 'cancelled', refunded, cancelled_by: by, cancelled_at: new Date().toISOString() } });
-  emailClientCancelled(m, refunded === 'yes').catch(() => {});
-  emailOwnerCancelled(m, refunded === 'yes', by).catch(() => {});
-  return { pi: upd, refunded: refunded === 'yes' };
+  if (plan.refund && plan.amount > 0) {
+    await stripe.refunds.create(plan.onlyReturn ? { payment_intent: pi.id, amount: Math.round(plan.amount * 100) } : { payment_intent: pi.id });
+    refunded = 'yes';
+  }
+  const meta = plan.onlyReturn
+    ? { status: 'completed', balance_paid: m.l1_paid, r_cancelled: '1', refunded, cancelled_by: by, cancelled_at: new Date().toISOString() }
+    : { status: 'cancelled', refunded, cancelled_by: by, cancelled_at: new Date().toISOString() };
+  const upd = await stripe.paymentIntents.update(pi.id, { metadata: meta });
+  emailClientCancelled(m, refunded === 'yes', plan.amount, plan.onlyReturn).catch(() => {});
+  emailOwnerCancelled(m, refunded === 'yes', by, plan.amount, plan.onlyReturn).catch(() => {});
+  return { pi: upd, refunded: refunded === 'yes', amount: plan.amount, onlyReturn: plan.onlyReturn };
 }
 
 async function listBookings() {
@@ -337,20 +381,25 @@ const icsDate = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '
 function fold(line) { const out = []; while (line.length > 72) { out.push(line.slice(0, 72)); line = ' ' + line.slice(72); } out.push(line); return out.join('\r\n'); }
 function icsEvent(pi, forClient) {
   const m = pi.metadata;
-  const start = new Date(m.pickup_utc);
-  const end = new Date(start.getTime() + ((parseInt(m.leg_min, 10) || 60) + 30) * 60000);
-  const cancelled = m.status === 'cancelled';
-  const title = forClient
-    ? `${C.businessName} — ${vehLabel(m.vehicle)} · ${routeLabel(m, 'en')}`
-    : `${cancelled ? '❌ ' : '🚗 '}${vehLabel(m.vehicle)} · ${m.name} · ${routeLabel(m, 'pt')}`;
-  const desc = forClient
-    ? `Total ${money(m.total)} · Deposit paid ${money(m.deposit)}`
-    : [`Cliente: ${m.name} ${m.phone}`, `Endereço: ${m.address}`, `${m.pax} passageiros · ${m.bags} malas`, m.flight ? `Voo: ${m.flight} ${m.terminal ? '· Terminal ' + m.terminal : ''}` : '', `Total ${money(m.total)} · Sinal ${money(m.deposit)} · Restante: ${METHOD[m.balance_method] || ''}`, m.notes ? `Obs: ${m.notes}` : '', `Status: ${m.status}`].filter(Boolean).join('\n');
-  const L = ['BEGIN:VEVENT', `UID:${pi.id}@logan-rides`, `DTSTAMP:${icsDate(new Date())}`, `DTSTART:${icsDate(start)}`, `DTEND:${icsDate(end)}`,
-    `SUMMARY:${icsEsc(title)}`, `DESCRIPTION:${icsEsc(desc)}`, `LOCATION:${icsEsc(m.direction === 'to' ? m.address : C.logan.name)}`,
-    `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Ride', 'TRIGGER:-PT60M', 'END:VALARM', 'END:VEVENT'];
-  return L.map(fold).join('\r\n');
+  const rt = m.round_trip === '1';
+  return rides(m).map((r) => {
+    const start = new Date(r.pickup_utc);
+    const end = new Date(start.getTime() + ((parseInt(r.leg_min, 10) || 60) + 30) * 60000);
+    const cancelled = r.cancelled;
+    const mr = { ...m, direction: r.direction };
+    const tag = rt ? (forClient ? (r.n === 1 ? 'Outbound · ' : 'Return · ') : (r.n === 1 ? 'IDA · ' : 'VOLTA · ')) : '';
+    const title = forClient
+      ? `${C.businessName} — ${tag}${vehLabel(m.vehicle)} · ${routeLabel(mr, 'en')}`
+      : `${cancelled ? '❌ ' : '🚗 '}${tag}${vehLabel(m.vehicle)} · ${m.name} · ${routeLabel(mr, 'pt')}`;
+    const desc = forClient
+      ? `Total ${money(m.total)} · Deposit paid ${money(m.deposit)}`
+      : [`Cliente: ${m.name} ${m.phone}`, `Endereço: ${m.address}`, `${m.pax} passageiros · ${m.bags} malas`, r.flight || r.terminal ? flightTxt(r) : '', rt ? `Ida e volta: total ${money(m.total)} (desconto ${money(m.discount)}) · Sinal ${money(m.deposit)}` : `Total ${money(m.total)} · Sinal ${money(m.deposit)}`, `Restante: ${METHOD[m.balance_method] || ''}`, m.notes ? `Obs: ${m.notes}` : '', `Status: ${cancelled ? 'cancelled' : r.paid ? 'completed' : m.status}`].filter(Boolean).join('\n');
+    const L = ['BEGIN:VEVENT', `UID:${pi.id}${r.n === 2 ? '-volta' : ''}@logan-rides`, `DTSTAMP:${icsDate(new Date())}`, `DTSTART:${icsDate(start)}`, `DTEND:${icsDate(end)}`,
+      `SUMMARY:${icsEsc(title)}`, `DESCRIPTION:${icsEsc(desc)}`, `LOCATION:${icsEsc(r.direction === 'to' ? m.address : C.logan.name)}`,
+      `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Ride', 'TRIGGER:-PT60M', 'END:VALARM', 'END:VEVENT'];
+    return L.map(fold).join('\r\n');
+  }).join('\r\n');
 }
 function icsCalendar(events, name) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Logan Rides//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
@@ -389,7 +438,7 @@ app.get('/healthz', (req, res) => res.send('ok'));
 app.get('/api/config', (req, res) => res.json({
   name: C.businessName, publicPhone: C.publicPhone, instagram: C.instagram,
   minHoursAhead: C.booking.minHoursAhead, maxDaysAhead: C.booking.maxDaysAhead, refundHours: C.booking.refundHours,
-  depositPercent: C.pricing.depositPercent, vehicles: C.vehicles,
+  depositPercent: C.pricing.depositPercent, vehicles: C.vehicles, roundTripDiscount: C.PRECO.descontoIdaVolta, minSave: C.PRECO.economiaMinima,
 }));
 
 // Sugestões de endereço
@@ -426,14 +475,52 @@ app.post('/api/quote', rateLimit, async (req, res) => {
     const r = await gLoopRoute({ latitude: loc.latitude, longitude: loc.longitude }, direction);
     if (r.legMiles < A.minLegMiles) return res.json({ error: 'is_airport' });
     if (!forced && r.legMiles > A.maxLegMiles) return res.json({ error: 'out_of_area' });
-    const pr = ourPrices(r.loopMiles, r.legMiles, town);
-    const quote = {
-      direction, address: p.formattedAddress, town,
-      legMiles: Math.round(r.legMiles * 10) / 10, legMinutes: r.legMinutes,
-      comfort: pr.comfort, xl: pr.xl, comp: pr.comp, exp: Date.now() + 45 * 60000,
-    };
+    const quote = makeQuote(direction, p.formattedAddress, town, String(placeId), loc, r);
     res.json({ quote, token: signQuote(quote) });
   } catch (e) { console.error(e.message); res.status(500).json({ error: 'server' }); }
+});
+function makeQuote(direction, address, town, placeId, loc, r) {
+  const pr = ourPrices(r.legMiles, r.deslocMiles);
+  return {
+    direction, address, town, placeId, lat: loc.latitude, lng: loc.longitude,
+    legMiles: Math.round(r.legMiles * 10) / 10, deslocMiles: Math.round(r.deslocMiles * 10) / 10, legMinutes: r.legMinutes,
+    comfort: pr.comfort, xl: pr.xl, uber: pr.uber, exp: Date.now() + 45 * 60000,
+  };
+}
+
+// Cotação da VOLTA (mesmo endereço, sentido invertido)
+app.post('/api/quote-return', rateLimit, async (req, res) => {
+  try {
+    const q = verifyQuote((req.body || {}).token);
+    if (!q) return res.json({ error: 'quote_expired' });
+    const direction = q.direction === 'to' ? 'from' : 'to';
+    const r = await gLoopRoute({ latitude: q.lat, longitude: q.lng }, direction);
+    const quote = makeQuote(direction, q.address, q.town, q.placeId, { latitude: q.lat, longitude: q.lng }, r);
+    res.json({ quote, token: signQuote(quote) });
+  } catch (e) { console.error(e.message); res.status(500).json({ error: 'server' }); }
+});
+
+// Cliente que volta: procura reservas anteriores pelo celular (só com o número completo)
+const lookups = new Map();
+app.post('/api/customer', async (req, res) => {
+  try {
+    const ip = req.ip || 'x'; const now = Date.now();
+    const h = lookups.get(ip) || { n: 0, reset: now + 10 * 60000 };
+    if (now > h.reset) { h.n = 0; h.reset = now + 10 * 60000; }
+    h.n++; lookups.set(ip, h);
+    if (h.n > 8) return res.json({ found: false });
+    const d = String((req.body || {}).phone || '').replace(/\D/g, '');
+    const ten = d.length === 11 && d[0] === '1' ? d.slice(1) : d;
+    if (!stripe || ten.length !== 10) return res.json({ found: false });
+    const variants = [ten, '1' + ten, '+1' + ten];
+    const query = variants.map((v) => `metadata['phone']:'${v}'`).join(' OR ');
+    const r = await stripe.paymentIntents.search({ query, limit: 20 });
+    const list = r.data.filter((pi) => pi.metadata && pi.metadata.app === 'logan' && pi.metadata.kind === 'deposit' && pi.status === 'succeeded')
+      .sort((a, b) => b.created - a.created);
+    if (!list.length) return res.json({ found: false });
+    const m = list[0].metadata;
+    res.json({ found: true, name: m.name, firstName: String(m.name || '').trim().split(/\s+/)[0], email: m.email, address: m.address, placeId: m.place_id || '' });
+  } catch (e) { console.error('customer', e.message); res.json({ found: false }); }
 });
 
 // Reserva → checkout do Stripe (sinal de 35%)
@@ -458,26 +545,43 @@ app.post('/api/book', rateLimit, async (req, res) => {
     if (b.agree !== true) return res.json({ error: 'agree' });
     const balanceMethod = ['card', 'cash', 'zelle', 'cashapp', 'venmo'].includes(b.balanceMethod) ? b.balanceMethod : 'card';
     const lang = b.lang === 'pt' ? 'pt' : 'en';
-    const total = q[vehicle];
-    const deposit = Math.round(total * C.pricing.depositPercent * 100) / 100;
+    // Volta (opcional): mesmo endereço, sentido invertido, depois da ida
+    let r = null, rWhen = null;
+    if (b.retToken) {
+      r = verifyQuote(b.retToken);
+      if (!r) return res.json({ error: 'quote_expired' });
+      if (r.direction === q.direction || r.lat !== q.lat || r.lng !== q.lng) return res.json({ error: 'quote_expired' });
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(b.retPickup || '')) return res.json({ error: 'ret_time' });
+      rWhen = localToUtc(b.retPickup);
+      if (!(rWhen - when >= ((q.legMinutes || 0) + 30) * 60000 && (rWhen - Date.now()) / 36e5 <= C.booking.maxDaysAhead * 24)) return res.json({ error: 'ret_time' });
+    }
+    const amt = bookingAmounts(q[vehicle], r ? r[vehicle] : null);
+    const total = amt.total;
+    const deposit = amt.deposit;
     const meta = {
       app: 'logan', kind: 'deposit', status: 'booked', lang, direction: q.direction, vehicle,
-      total: String(total), deposit: String(deposit), address: String(q.address).slice(0, 480), town: q.town || '',
+      total: String(total), deposit: String(deposit), address: String(q.address).slice(0, 480), town: q.town || '', place_id: String(q.placeId || '').slice(0, 300),
       leg_min: String(q.legMinutes), pickup_local: b.pickup, pickup_utc: when.toISOString(),
-      name, phone, email, pax: String(pax), bags: String(bags),
+      name, phone: e164(phone), email, pax: String(pax), bags: String(bags),
       flight: String(b.flight || '').slice(0, 30), terminal: String(b.terminal || '').slice(0, 20),
       notes: String(b.notes || '').slice(0, 450), balance_method: balanceMethod,
       policy_accepted: new Date().toISOString(),
       sms_ok: b.smsOk === true ? '1' : '0',
     };
-    const label = `${vehLabel(vehicle)} · ${routeLabel(meta, 'en')} · ${fmtWhen(when, 'en')}`;
+    if (r) Object.assign(meta, {
+      round_trip: '1', discount: String(amt.discount), l1_total: String(amt.l1Total), l1_deposit: String(amt.l1Deposit),
+      r_pickup_utc: rWhen.toISOString(), r_leg_min: String(r.legMinutes), r_flight: String(b.retFlight || '').slice(0, 30),
+    });
+    const label = r
+      ? `Round trip · ${vehLabel(vehicle)} · ${routeLabel(meta, 'en')} ${fmtWhen(when, 'en')} + return ${fmtWhen(rWhen, 'en')}`
+      : `${vehLabel(vehicle)} · ${routeLabel(meta, 'en')} · ${fmtWhen(when, 'en')}`;
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       customer_creation: 'always',
       customer_email: email,
       line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(deposit * 100), product_data: {
-        name: `Deposit 35% — ${label}`,
-        description: `Ride total ${money(total)}. Balance ${money(Math.round((total - deposit) * 100) / 100)} due after the ride.`,
+        name: `Deposit 35% — ${label}`.slice(0, 250),
+        description: `${r ? `Two rides ${money(amt.subtotal)} − 10% round-trip discount ${money(amt.discount)} = ` : 'Ride total '}${money(total)}. Balance ${money(round2(total - deposit))} due after the ride${r ? 's' : ''}.`,
       } } }],
       payment_intent_data: { setup_future_usage: 'off_session', metadata: meta, description: `Deposit — ${label}` },
       metadata: { app: 'logan', kind: 'deposit' },
@@ -500,14 +604,14 @@ const T = {
     m_refund_no: 'Pickup is less than 48 hours away, so the deposit of {d} is non-refundable under the booking policy.',
     m_cancel: 'Cancel my booking', m_confirm: 'Are you sure you want to cancel this ride?', m_past: 'This ride time has already passed and can no longer be cancelled online.',
     m_done_ref: 'Your booking was cancelled and your deposit of {d} is being refunded.', m_done_no: 'Your booking was cancelled. The deposit was not refunded (less than 48 hours before pickup).',
-    m_help: 'Need to change the time or your flight was delayed? Text us at {p}.', methods: { card: 'Card (charged automatically)', cash: 'Cash', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
+    m_help: 'Need to change the time or your flight was delayed? Text us at {p}.', disc: 'Round-trip discount (10%)', m_both: 'This cancels both rides (outbound and return).', m_only_ret: 'Your first ride is done — this cancels only the return ride.', m_cancel_ret: 'Cancel my return ride', m_done_ret_ref: 'Your return ride was cancelled and its deposit of {d} is being refunded.', m_done_ret_no: 'Your return ride was cancelled. Its deposit of {d} was not refunded (less than 48 hours before pickup).', methods: { card: 'Card (charged automatically)', cash: 'Cash', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
   pt: { booked: 'Reserva confirmada.', booked_p: 'O recibo foi enviado para o seu e-mail. Mandaremos mensagem antes da viagem.', when: 'Horário', route: 'Viagem', car: 'Carro', total: 'Total da corrida', dep: 'Sinal pago', bal: 'Restante após a corrida', pay: 'Pagamento do restante', addcal: 'Adicionar à minha agenda', policy: 'Cancelamento com devolução do sinal até 48 horas antes. Depois disso, o sinal não é devolvido.', home: 'Voltar ao início', notpaid: 'Pagamento não concluído', notpaid_p: 'Nada foi cobrado. Você pode tentar de novo.', tip_h: 'Obrigado por viajar com a gente', tip_p: 'Deixe uma gorjeta para o motorista — vai direto no cartão cadastrado.', tip_custom: 'Outro valor', tip_send: 'Enviar gorjeta', tip_thanks: 'Muito obrigado! 🙏', tip_thanks_p: 'Sua gorjeta foi recebida.', tip_none: 'Este link não é válido.', promo_h: 'Vanessa Marquez Photography', promo_p: 'Retratos, famílias e eventos — registrados com carinho.', promo_cta: 'Veja o trabalho dela no Instagram', manage: 'Ver ou cancelar minha reserva', keep: 'Também mandamos por SMS um link para ver ou cancelar esta reserva quando quiser.',
     m_title: 'Sua reserva', m_status: 'Situação', st_booked: 'Confirmada', st_completed: 'Finalizada', st_cancelled: 'Cancelada',
     m_refund_yes: 'Você está cancelando {h} horas antes do embarque, então o sinal de {d} será devolvido no seu cartão (pode levar de 5 a 10 dias para aparecer).',
     m_refund_no: 'Faltam menos de 48 horas para o embarque, então o sinal de {d} não é devolvido, conforme a política de reserva.',
     m_cancel: 'Cancelar minha reserva', m_confirm: 'Tem certeza de que quer cancelar esta corrida?', m_past: 'O horário desta corrida já passou e ela não pode mais ser cancelada pelo site.',
     m_done_ref: 'Sua reserva foi cancelada e o sinal de {d} está sendo devolvido.', m_done_no: 'Sua reserva foi cancelada. O sinal não foi devolvido (menos de 48 horas antes do embarque).',
-    m_help: 'Precisa mudar o horário ou o voo atrasou? Mande mensagem para {p}.', methods: { card: 'Cartão (cobrado automaticamente)', cash: 'Dinheiro', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
+    m_help: 'Precisa mudar o horário ou o voo atrasou? Mande mensagem para {p}.', disc: 'Desconto ida e volta (10%)', m_both: 'Isto cancela as duas corridas (ida e volta).', m_only_ret: 'A sua ida já foi feita — isto cancela só a volta.', m_cancel_ret: 'Cancelar minha volta', m_done_ret_ref: 'Sua volta foi cancelada e o sinal dela, de {d}, está sendo devolvido.', m_done_ret_no: 'Sua volta foi cancelada. O sinal dela, de {d}, não foi devolvido (menos de 48 horas antes do embarque).', methods: { card: 'Cartão (cobrado automaticamente)', cash: 'Dinheiro', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo' } },
 };
 
 const CSS = `:root{--bg:#0b0d10;--panel:#12161b;--panel2:#171c22;--line:rgba(255,255,255,.09);--text:#f4f0e8;--muted:#a39f96;--gold:#c9a96e;--gold2:#e8d3a2;--ok:#7fc79a;--bad:#e0867a}
@@ -537,6 +641,17 @@ function page(title, body, lang = 'en') {
 const promoCard = (t) => `<div class="card promo"><div class="cam"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.6-2h4.8L16 6"/></svg></div>
 <div><strong>${esc(t.promo_h)}</strong><div class="muted" style="font-size:14px">${esc(t.promo_p)}</div><a href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener">@${esc(C.instagram)} — ${esc(t.promo_cta)} →</a></div></div>`;
 
+// Linhas das corridas (ida e volta separadas) para as páginas do cliente
+function ridesHtml(m, t) {
+  const rt = m.round_trip === '1'; const pt = m.lang === 'pt';
+  return rides(m).map((r) => {
+    const tag = rt ? (pt ? (r.n === 1 ? 'Ida · ' : 'Volta · ') : (r.n === 1 ? 'Outbound · ' : 'Return · ')) : '';
+    const x = r.cancelled && rt && r.n === 2 && m.status !== 'cancelled' ? ` <span class="badge b-cancelled">${esc(t.st_cancelled)}</span>` : '';
+    return `<div class="row"><span>${tag}${t.when}</span><span>${esc(fmtWhen(new Date(r.pickup_utc), m.lang))}${x}</span></div>
+<div class="row"><span>${tag}${t.route}</span><span>${esc(tripText(m, r.direction))}</span></div>`;
+  }).join('') + (Number(m.discount) ? `<div class="row"><span>${t.disc}</span><span class="ok">−${money(m.discount)}</span></div>` : '');
+}
+
 // Confirmação depois do pagamento
 app.get('/booked', async (req, res) => {
   try {
@@ -550,8 +665,7 @@ app.get('/booked', async (req, res) => {
     const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
     res.send(page(t.booked, `<h1>${t.booked}</h1><p class="muted">${t.booked_p}</p>
 <div class="card">
-<div class="row"><span>${t.when}</span><span>${esc(fmtWhen(new Date(m.pickup_utc), m.lang))}</span></div>
-<div class="row"><span>${t.route}</span><span>${esc(m.direction === 'to' ? m.address + ' → Logan (BOS)' : 'Logan (BOS) → ' + m.address)}</span></div>
+${ridesHtml(m, t)}
 <div class="row"><span>${t.car}</span><span>${vehLabel(m.vehicle)} · ${esc(m.pax)} pax</span></div>
 <div class="row"><span>${t.total}</span><span>${money(m.total)}</span></div>
 <div class="row"><span>${t.dep}</span><span class="ok">${money(m.deposit)} ✓</span></div>
@@ -570,32 +684,32 @@ app.get('/r/:id', async (req, res) => {
     const m = pi.metadata || {};
     if (m.app !== 'logan' || m.kind !== 'deposit') throw new Error('not a booking');
     const t = T[m.lang] || T.en;
-    const when = new Date(m.pickup_utc);
-    const hours = (when - Date.now()) / 36e5;
-    const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
+    const plan = m.status === 'booked' ? cancelPlan(m) : null;
+    const bal = round2(rides(m).filter((r) => !r.paid && !r.cancelled).reduce((a, r) => a + r.total - r.deposit, 0));
     const stLabel = { booked: t.st_booked, completed: t.st_completed, cancelled: t.st_cancelled }[m.status] || m.status;
     let box = '';
     if (req.query.done) {
-      box = `<div class="card"><p class="${m.refunded === 'yes' ? 'ok' : 'muted'}" style="margin:0">${esc((m.refunded === 'yes' ? t.m_done_ref : t.m_done_no).replace('{d}', money(m.deposit)))}</p></div>`;
-    } else if (m.status === 'booked' && hours > 0) {
-      const refund = hours >= C.booking.refundHours;
-      const info = (refund ? t.m_refund_yes : t.m_refund_no).replace('{h}', Math.floor(hours)).replace('{d}', money(m.deposit));
-      box = `<div class="card"><p class="muted" style="margin-top:0">${esc(info)}</p>
+      const amt = req.query.a ? Number(req.query.a) : Number(m.deposit);
+      const msg = m.r_cancelled === '1' ? (m.refunded === 'yes' ? t.m_done_ret_ref : t.m_done_ret_no) : (m.refunded === 'yes' ? t.m_done_ref : t.m_done_no);
+      box = `<div class="card"><p class="${m.refunded === 'yes' ? 'ok' : 'muted'}" style="margin:0">${esc(msg.replace('{d}', money(amt)))}</p></div>`;
+    } else if (plan && plan.hours > 0) {
+      const info = (plan.refund ? t.m_refund_yes : t.m_refund_no).replace('{h}', Math.floor(plan.hours)).replace('{d}', money(plan.amount));
+      const both = m.round_trip === '1' ? `<p class="muted" style="margin-top:0">${esc(plan.onlyReturn ? t.m_only_ret : t.m_both)}</p>` : '';
+      box = `<div class="card">${both}<p class="muted" style="margin-top:0">${esc(info)}</p>
 <form method="post" action="/r/${esc(pi.id)}/cancel" onsubmit="return confirm(${esc(JSON.stringify(t.m_confirm))})"><input type="hidden" name="t" value="${esc(req.query.t)}">
-<button class="btn red" type="submit">${esc(t.m_cancel)}</button></form></div>`;
-    } else if (m.status === 'booked') {
+<button class="btn red" type="submit">${esc(plan.onlyReturn ? t.m_cancel_ret : t.m_cancel)}</button></form></div>`;
+    } else if (plan) {
       box = `<div class="card"><p class="muted" style="margin:0">${esc(t.m_past)}</p></div>`;
     }
     const help = C.publicPhone ? `<p class="muted" style="font-size:14px;margin-top:18px">${esc(t.m_help).replace('{p}', `<a href="sms:${esc(C.publicPhone)}">${esc(C.publicPhone)}</a>`)}</p>` : '';
     res.send(page(t.m_title, `<h1>${t.m_title}</h1>
 <div class="card">
 <div class="row"><span>${t.m_status}</span><span><span class="badge b-${esc(m.status)}">${esc(stLabel)}</span></span></div>
-<div class="row"><span>${t.when}</span><span>${esc(fmtWhen(when, m.lang))}</span></div>
-<div class="row"><span>${t.route}</span><span>${esc(m.direction === 'to' ? m.address + ' → Logan (BOS)' : 'Logan (BOS) → ' + m.address)}</span></div>
+${ridesHtml(m, t)}
 <div class="row"><span>${t.car}</span><span>${vehLabel(m.vehicle)} · ${esc(m.pax)} pax</span></div>
 <div class="row"><span>${t.total}</span><span>${money(m.total)}</span></div>
 <div class="row"><span>${t.dep}</span><span>${money(m.deposit)}${m.refunded === 'yes' ? ' ↩︎' : ' ✓'}</span></div>
-${m.status === 'booked' ? `<div class="row"><span>${t.bal}</span><span>${money(bal)}</span></div>` : ''}
+${m.status === 'booked' && bal > 0 ? `<div class="row"><span>${t.bal}</span><span>${money(bal)}</span></div>` : ''}
 ${m.status === 'booked' ? `<div class="actions"><a class="btn ghost" href="/booking/${pi.id}.ics?t=${icsToken(pi.id)}">${t.addcal}</a></div>` : ''}
 </div>${box}${help}${promoCard(t)}`, m.lang));
   } catch (e) { res.status(404).send(page('Booking', `<h1>${T.en.tip_none}</h1><a class="btn" href="/">${T.en.home}</a>`)); }
@@ -607,12 +721,14 @@ app.post('/r/:id/cancel', async (req, res) => {
   try {
     let pi = await stripe.paymentIntents.retrieve(id);
     const m = pi.metadata || {};
-    if (m.app !== 'logan' || m.kind !== 'deposit' || m.status !== 'booked' || new Date(m.pickup_utc) < Date.now()) return res.redirect(`/r/${id}?t=${tok}`);
+    const plan = m.app === 'logan' && m.kind === 'deposit' && m.status === 'booked' ? cancelPlan(m) : null;
+    if (!plan || plan.hours <= 0) return res.redirect(`/r/${id}?t=${tok}`);
     const r = await cancelBooking(pi, 'client');
     pi = r.pi;
-    const when = fmtWhen(new Date(m.pickup_utc), 'pt');
-    sendSms(env.OWNER_PHONE, `❌ CANCELAMENTO pelo cliente\n${m.name} · ${m.phone}\n${vehLabel(m.vehicle)} · ${routeLabel(m, 'pt')}\n${when}\nSinal ${money(m.deposit)}: ${r.refunded ? 'DEVOLVIDO' : 'fica com você (menos de 48h)'}`).catch(() => {});
-    res.redirect(`/r/${id}?t=${tok}&done=1`);
+    const when = fmtWhen(new Date(plan.ride.pickup_utc), 'pt');
+    const what = m.round_trip === '1' ? (r.onlyReturn ? 'SÓ A VOLTA' : 'IDA E VOLTA') : '';
+    sendSms(env.OWNER_PHONE, `❌ CANCELAMENTO pelo cliente${what ? ' · ' + what : ''}\n${m.name} · ${m.phone}\n${vehLabel(m.vehicle)} · ${routeLabel({ ...m, direction: plan.ride.direction }, 'pt')}\n${when}\nSinal ${money(r.amount)}: ${r.refunded ? 'DEVOLVIDO' : 'fica com você (menos de 48h)'}`).catch(() => {});
+    res.redirect(`/r/${id}?t=${tok}&done=1&a=${r.amount}`);
   } catch (e) { console.error('cancel', e.message); res.redirect(`/r/${id}?t=${tok}`); }
 });
 
@@ -728,28 +844,40 @@ app.get('/admin', async (req, res) => {
     const calUrl = `webcal://${host}/calendar/${calendarToken()}.ics`;
     const card = (pi) => {
       const m = pi.metadata; const when = new Date(m.pickup_utc);
-      const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
-      const hrs = Math.round((when - now) / 36e5);
+      const rs = rides(m); const rt = m.round_trip === '1';
+      const next = m.status === 'booked' ? nextRide(m) : null;
+      const bal = next ? round2(next.total - next.deposit) : 0;
+      const plan = m.status === 'booked' ? cancelPlan(m) : null;
+      const hrs = plan ? Math.round(plan.hours) : 0;
       const tipUrl = `${baseUrl(req)}/tip/${pi.id}?t=${tipToken(pi.id)}`;
       const smsBody = (m.lang === 'pt' ? 'Obrigado por viajar comigo! Se quiser deixar uma gorjeta: ' : 'Thank you for riding with me! If you would like to leave a tip: ') + tipUrl;
       const maps = 'https://maps.apple.com/?q=' + encodeURIComponent(m.address);
+      const legName = next && rt ? (next.n === 1 ? ' a IDA' : ' a VOLTA') : ' a corrida';
       let actions = '';
-      if (m.status === 'booked') {
+      if (m.status === 'booked' && next) {
         actions = `<form method="post" action="/admin/finish" class="actions"><input type="hidden" name="id" value="${pi.id}">
 <select name="method" style="flex:1;min-width:160px">${Object.entries(METHOD).map(([k, v]) => `<option value="${k}" ${k === m.balance_method ? 'selected' : ''}>Restante: ${v}</option>`).join('')}</select>
-<button class="btn small" type="submit" onclick="return confirm('Finalizar a corrida? Se for cartão, vamos cobrar ${money(bal)} agora.')">Finalizar corrida</button></form>
-<form method="post" action="/admin/cancel" class="actions"><input type="hidden" name="id" value="${pi.id}"><button class="btn small red" type="submit" onclick="return confirm('${hrs >= C.booking.refundHours ? `Cancelar e DEVOLVER o sinal de ${money(m.deposit)} (faltam ${hrs}h)?` : `Cancelar SEM devolver o sinal (faltam menos de ${C.booking.refundHours}h)?`}')">Cancelar reserva</button></form>`;
+<button class="btn small" type="submit" onclick="return confirm('Finalizar${legName}? Se for cartão, vamos cobrar ${money(bal)} agora.')">Finalizar${rt ? (next.n === 1 ? ' ida' : ' volta') : ' corrida'} (${money(bal)})</button></form>
+<form method="post" action="/admin/cancel" class="actions"><input type="hidden" name="id" value="${pi.id}"><button class="btn small red" type="submit" onclick="return confirm('${plan && plan.onlyReturn ? 'Cancelar só a VOLTA' : rt ? 'Cancelar IDA E VOLTA' : 'Cancelar'} ${plan && plan.refund ? `e DEVOLVER o sinal de ${money(plan.amount)} (faltam ${hrs}h)?` : `SEM devolver o sinal (faltam menos de ${C.booking.refundHours}h)?`}')">${plan && plan.onlyReturn ? 'Cancelar volta' : 'Cancelar reserva'}</button></form>`;
       } else if (m.status === 'completed') {
         actions = m.tip ? `<p class="ok">Gorjeta recebida: ${money(m.tip)}</p>` : `<div class="actions"><a class="btn small" href="sms:${esc(m.phone)}?&body=${encodeURIComponent(smsBody)}">Mandar link de gorjeta</a></div>`;
       }
-      return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>${esc(fmtWhen(when, 'pt'))}</strong><span class="badge b-${esc(m.status)}">${{ booked: 'Agendada', completed: 'Finalizada', cancelled: 'Cancelada' }[m.status] || esc(m.status)}</span></div>
-<div class="row"><span>Viagem</span><span>${vehLabel(m.vehicle)} · ${esc(routeLabel(m, 'pt'))}</span></div>
+      const rideRowsAdmin = rs.map((r) => {
+        const tag = rt ? (r.n === 1 ? 'IDA · ' : 'VOLTA · ') : '';
+        const st = r.cancelled && rt && m.status !== 'cancelled' ? ' ❌ cancelada' : r.paid && rt ? ' ✓ feita' : '';
+        return `<div class="row"><span>${tag}${r.direction === 'to' ? 'Buscar' : 'Logan'}</span><span>${esc(fmtWhen(new Date(r.pickup_utc), 'pt'))} · ${esc(routeLabel({ ...m, direction: r.direction }, 'pt'))}${r.flight || r.terminal ? ' · ' + esc(flightTxt(r)) : ''}${st}</span></div>`;
+      }).join('');
+      // restante das corridas que não foram canceladas
+      const totalBal = round2(rs.filter((r) => !r.cancelled || m.status === 'cancelled').reduce((x, r) => x + r.total - r.deposit, 0));
+      return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>${esc(fmtWhen(when, 'pt'))}${rt ? ' · Ida e volta' : ''}</strong><span class="badge b-${esc(m.status)}">${{ booked: 'Agendada', completed: 'Finalizada', cancelled: 'Cancelada' }[m.status] || esc(m.status)}</span></div>
+${rideRowsAdmin}
+<div class="row"><span>Carro</span><span>${vehLabel(m.vehicle)}</span></div>
 <div class="row"><span>Cliente</span><span>${esc(m.name)} · <a href="tel:${esc(m.phone)}">${esc(m.phone)}</a></span></div>
-<div class="row"><span>${m.direction === 'to' ? 'Buscar em' : 'Deixar em'}</span><span><a href="${maps}" target="_blank">${esc(m.address)}</a></span></div>
-<div class="row"><span>Detalhes</span><span>${esc(m.pax)} pass. · ${esc(m.bags)} malas${m.flight ? ' · Voo ' + esc(m.flight) : ''}${m.terminal ? ' · Term. ' + esc(m.terminal) : ''}</span></div>
+<div class="row"><span>Endereço</span><span><a href="${maps}" target="_blank">${esc(m.address)}</a></span></div>
+<div class="row"><span>Detalhes</span><span>${esc(m.pax)} pass. · ${esc(m.bags)} malas</span></div>
 ${m.notes ? `<div class="row"><span>Obs.</span><span>${esc(m.notes)}</span></div>` : ''}
-<div class="row"><span>Valores</span><span>Total ${money(m.total)} · Sinal ${money(m.deposit)} ✓ · Restante ${money(bal)}${m.balance_paid ? ' (' + esc(METHOD[m.balance_paid] || m.balance_paid) + ' ✓)' : ''}</span></div>
-${m.status === 'cancelled' ? `<p class="muted">Cancelada ${m.cancelled_by === 'client' ? 'pelo cliente' : 'por você'}. Sinal ${m.refunded === 'yes' ? 'devolvido' : 'mantido (cancelou com menos de 48h)'}.</p>` : ''}${actions}</div>`;
+<div class="row"><span>Valores</span><span>Total ${money(m.total)}${Number(m.discount) ? ' (desc. −' + money(m.discount) + ')' : ''} · Sinal ${money(m.deposit)} ✓ · Restante ${money(totalBal)}${m.balance_paid ? ' (' + esc(METHOD[m.balance_paid] || m.balance_paid) + ' ✓)' : m.l1_paid ? ' (ida: ' + esc(METHOD[m.l1_paid] || m.l1_paid) + ' ✓)' : ''}</span></div>
+${m.status === 'cancelled' ? `<p class="muted">Cancelada ${m.cancelled_by === 'client' ? 'pelo cliente' : 'por você'}. Sinal ${m.refunded === 'yes' ? 'devolvido' : 'mantido (cancelou com menos de 48h)'}.</p>` : ''}${m.r_cancelled === '1' ? `<p class="muted">Volta cancelada ${m.cancelled_by === 'client' ? 'pelo cliente' : 'por você'}. Sinal da volta ${m.refunded === 'yes' ? 'devolvido' : 'mantido'}.</p>` : ''}${actions}</div>`;
     };
     const upcoming = list.filter((p) => p.metadata.status === 'booked');
     const past = list.filter((p) => p.metadata.status !== 'booked').reverse().slice(0, 30);
@@ -795,14 +923,19 @@ app.post('/admin/finish', async (req, res) => {
   try {
     const pi = await stripe.paymentIntents.retrieve(String(req.body.id));
     const m = pi.metadata;
-    if (m.status !== 'booked') return res.redirect('/admin');
+    const next = m.status === 'booked' ? nextRide(m) : null;
+    if (!next) return res.redirect('/admin');
     const method = METHOD[req.body.method] ? req.body.method : m.balance_method;
-    const bal = Math.round((Number(m.total) - Number(m.deposit)) * 100) / 100;
+    const bal = round2(next.total - next.deposit);
     if (method === 'card' && bal > 0) {
       try { const c = await chargeSavedCard(pi, bal, 'balance'); if (c.status !== 'succeeded') throw new Error(c.status); }
       catch (e) { return res.redirect('/admin?err=' + encodeURIComponent('O cartão do cliente recusou o restante. Peça outra forma de pagamento (dinheiro, Zelle, Cash App ou Venmo) e finalize escolhendo essa opção.')); }
     }
-    await stripe.paymentIntents.update(pi.id, { metadata: { status: 'completed', balance_paid: method, completed_at: new Date().toISOString() } });
+    // Ida e volta: finalizar a ida só marca a ida como feita; a reserva fica "Agendada" até a volta.
+    const upd = m.round_trip === '1' && next.n === 1
+      ? { l1_paid: method }
+      : { status: 'completed', balance_paid: method, completed_at: new Date().toISOString() };
+    await stripe.paymentIntents.update(pi.id, { metadata: upd });
     res.redirect('/admin');
   } catch (e) { res.redirect('/admin?err=' + encodeURIComponent(e.message)); }
 });
