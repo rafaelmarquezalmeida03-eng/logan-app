@@ -21,8 +21,8 @@ const PRECO = {
   porMilhaCorrida: 1.70,    // $ por milha entre o cliente e o Logan
   porMilhaDesloc: 0.40,     // $ por milha entre o cliente e a sua casa (depois da franquia)
   franquiaDesloc: 15,       // milhas de deslocamento que você NÃO cobra
-  uberBase: 38,             // estimativa da Uber Comfort: valor fixo ($)
-  uberPorMilha: 1.90,       // estimativa da Uber Comfort: $ por milha da corrida
+  uberBase: 42,             // estimativa da Uber Comfort: valor fixo ($) — ajustado com preços reais (dez/2026)
+  uberPorMilha: 1.30,       // estimativa da Uber Comfort: $ por milha da corrida — ajustado com preços reais (dez/2026)
   fatorUber: 0.92,          // nosso Comfort fica no máximo em 92% da Uber estimada
   minimo: 45,               // preço mínimo do Comfort ($)
   multiplicadorXL: 1.20,    // XL = Comfort + 20%
