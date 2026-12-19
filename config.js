@@ -3,7 +3,37 @@
 //  Depois de mudar, salve no GitHub e o Render atualiza sozinho.
 // =============================================================
 
+// =============================================================
+//  PREÇOS — TODOS OS NÚMEROS DA FÓRMULA FICAM AQUI
+//  Vale para qualquer endereço, indo para o Logan ou vindo do Logan.
+//
+//  milhas_corrida = distância de carro entre o cliente e o Logan
+//  milhas_desloc  = distância de carro entre o cliente e a sua casa,
+//                   menos a franquia (nunca fica abaixo de 0)
+//  meu_custo      = base + porMilhaCorrida × milhas_corrida + porMilhaDesloc × milhas_desloc
+//  uber_estimado  = uberBase + uberPorMilha × milhas_corrida
+//  Comfort        = o MENOR entre meu_custo e (fatorUber × uber_estimado),
+//                   arredondado para dólar inteiro, nunca abaixo do mínimo
+//  XL             = Comfort × multiplicadorXL (arredondado)
+// =============================================================
+const PRECO = {
+  base: 34,                 // valor fixo de toda corrida ($)
+  porMilhaCorrida: 1.70,    // $ por milha entre o cliente e o Logan
+  porMilhaDesloc: 0.40,     // $ por milha entre o cliente e a sua casa (depois da franquia)
+  franquiaDesloc: 15,       // milhas de deslocamento que você NÃO cobra
+  uberBase: 38,             // estimativa da Uber Comfort: valor fixo ($)
+  uberPorMilha: 1.90,       // estimativa da Uber Comfort: $ por milha da corrida
+  fatorUber: 0.92,          // nosso Comfort fica no máximo em 92% da Uber estimada
+  minimo: 45,               // preço mínimo do Comfort ($)
+  multiplicadorXL: 1.20,    // XL = Comfort + 20%
+  uberXL: 1.22,             // Uber XL estimada = Uber Comfort estimada × 1,22 (só para comparação)
+  economiaMinima: 3,        // só mostra "Save ~$" se a diferença for de $3 ou mais
+  descontoIdaVolta: 0.10,   // 10% de desconto quando reserva ida e volta juntas
+  sinal: 0.35,              // sinal de 35% cobrado na reserva
+};
+
 module.exports = {
+  PRECO,
   // Nome que aparece no site (pode mudar no Render: BUSINESS_NAME)
   businessName: process.env.BUSINESS_NAME || 'Logan Private Car',
 
@@ -20,36 +50,8 @@ module.exports = {
   // Aeroporto Logan — uma ponta da viagem é SEMPRE o Logan
   logan: { lat: 42.3656, lng: -71.0096, name: 'Boston Logan International Airport (BOS)' },
 
-  pricing: {
-    // Preço Comfort = milhas do caminho completo (casa → cliente → Logan → casa) × valor por milha
-    ratePerLoopMile: 1.05,
-    minimumPrice: 50,
-    // XL = Comfort + 40%
-    xlMultiplier: 1.40,
-    // Sinal cobrado na reserva
-    depositPercent: 0.35,
-    // Preços fixos combinados para algumas cidades (Comfort). XL = +40%.
-    townOverrides: {
-      Plymouth: 100,
-      Quincy: 60,
-      Cambridge: 50,
-      Brookline: 50,
-    },
-    // Nosso preço nunca passa de 90% da estimativa mais barata (Uber ou Lyft)
-    maxShareOfCompetitor: 0.90,
-  },
-
-  // Estimativa de quanto Uber/Lyft cobram na MESMA corrida agendada.
-  // Calibrado com médias públicas: Plymouth→Logan ≈ $101 e Quincy→Logan ≈ $53 (UberX).
-  // Confira de vez em quando no app da Uber e ajuste se precisar.
-  competitors: {
-    uberXBase: 37,
-    uberXPerMile: 1.6,
-    comfortMultiplier: 1.3, // Uber Comfort ≈ UberX × 1.3
-    xlMultiplier: 1.6,      // UberXL ≈ UberX × 1.6
-    reservationFee: 12,     // taxa de agendamento (Uber Reserve)
-    lyftFactor: 0.97,       // Lyft ≈ 3% abaixo da Uber
-  },
+  // (os números de preço estão no topo deste arquivo, em PRECO)
+  pricing: { depositPercent: PRECO.sinal },
 
   // ÁREA DE ATENDIMENTO — só Massachusetts, ao sul da I-90 / dentro da I-95 até a South Shore
   serviceArea: {
