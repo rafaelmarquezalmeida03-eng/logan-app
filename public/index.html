@@ -214,7 +214,7 @@ footer p{margin:0 0 8px}
     <div>
       <span class="eyebrow" data-i18n="eyebrow">Boston Logan · Private transfers</span>
       <h1 data-i18n-html="h1">Your private ride <em>to &amp; from</em> Logan.</h1>
-      <p class="lead" data-i18n="lead">A fixed upfront price, booked in advance — and priced below Uber.</p>
+      <p class="lead" data-i18n="lead">A fixed upfront price, booked in advance — and priced below the ride apps.</p>
       <ul class="trust">
         <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t1">Fixed price · no surge</span></li>
         <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><span data-i18n="t2">Comfort or XL up to 7</span></li>
@@ -297,7 +297,7 @@ footer p{margin:0 0 8px}
             <div class="vs" id="vsXl"></div>
           </button>
         </div>
-        <p class="note" data-i18n="comp_note">*Uber prices are estimates for the same trip. Actual prices vary.</p>
+        <p class="note" data-i18n="comp_note">*Estimated price of other ride apps for the same trip. Actual prices vary.</p>
         <div class="rt" id="rtBox">
           <span class="lbl" data-i18n="rt_q">Want to book the return trip too?</span>
           <div class="seg"><button type="button" id="rtNo" class="on"><span data-i18n="rt_no">No, one way</span></button><button type="button" id="rtYes"><span data-i18n="rt_yes">Yes · 10% off</span></button></div>
@@ -361,7 +361,7 @@ footer p{margin:0 0 8px}
     <h2 class="sec-h" data-i18n="how_h">Three steps to a calm airport day.</h2>
     <div class="how">
       <div><i>01</i><h3 data-i18n="how1_t">Enter your address</h3><p data-i18n="how1">Rides to or from Logan only — anywhere in Greater Boston, Rhode Island and Southern New Hampshire.</p></div>
-      <div><i>02</i><h3 data-i18n="how2_t">See your fixed price</h3><p data-i18n="how2">Comfort or XL, side by side with an Uber estimate. No surge, ever.</p></div>
+      <div><i>02</i><h3 data-i18n="how2_t">See your fixed price</h3><p data-i18n="how2">Comfort or XL, side by side with other ride apps. No surge, ever.</p></div>
       <div><i>03</i><h3 data-i18n="how3_t">Reserve with 35%</h3><p data-i18n="how3">Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.</p></div>
     </div>
   </div>
@@ -402,31 +402,31 @@ footer p{margin:0 0 8px}
 (function(){
 'use strict';
 var I18N = {
- en:{nav_book:'Book a ride',inst_t:'Install the Logan Private Car app',inst_s:'Book your next airport ride in two taps.',inst_go:'Install',ios_h:'Add the app to your Home Screen',ios_1:'Tap the Share button',ios_2:'Scroll down and tap <b>Add to Home Screen</b>',ios_3:'Tap <b>Add</b> — the Logan Private Car icon appears next to your other apps',ios_ok:'Got it',eyebrow:'Boston Logan · Private transfers',h1:'Your private ride <em>to &amp; from</em> Logan.',lead:'A fixed upfront price, booked in advance — and priced below Uber.',t1:'Fixed price · no surge',t2:'Comfort or XL up to 7',t3:'Free cancellation up to 48h',
+ en:{nav_book:'Book a ride',inst_t:'Install the Logan Private Car app',inst_s:'Book your next airport ride in two taps.',inst_go:'Install',ios_h:'Add the app to your Home Screen',ios_1:'Tap the Share button',ios_2:'Scroll down and tap <b>Add to Home Screen</b>',ios_3:'Tap <b>Add</b> — the Logan Private Car icon appears next to your other apps',ios_ok:'Got it',eyebrow:'Boston Logan · Private transfers',h1:'Your private ride <em>to &amp; from</em> Logan.',lead:'A fixed upfront price, booked in advance — and priced below the ride apps.',t1:'Fixed price · no surge',t2:'Comfort or XL up to 7',t3:'Free cancellation up to 48h',
   step1:'Your trip',step2:'Choose your car',step3:'Your details',to:'To Logan',from:'From Logan',pickup:'Pickup address',dropoff:'Drop-off address',addr_ph:'Start typing your address…',air_to:'Drop-off',air_from:'Pickup',airport:'Boston Logan International Airport (BOS)',
   date:'Date',time:'Pickup time',time_from:'Pickup time at Logan',pax:'Passengers',bags:'Bags',see:'See prices',area_note:'We only drive between Logan Airport and Greater Boston, Rhode Island and Southern New Hampshire.',
-  comfort_d:'Premium sedan ride · up to 4 passengers',xl_d:'Spacious SUV · up to 7 passengers',fixed:'fixed price',save:'Save ~',comp_note:'*Uber prices are estimates for the same trip. Actual prices vary.',uber_c:'Uber Comfort',uber_x:'Uber XL',
+  comfort_d:'Premium sedan ride · up to 4 passengers',xl_d:'Spacious SUV · up to 7 passengers',fixed:'fixed price',save:'Save ~',comp_note:'*Estimated price of other ride apps for the same trip. Actual prices vary.',uber_c:'Other apps',uber_x:'Other apps',
   continue:'Continue',back:'Back',name:'Full name',phone:'Mobile phone',email:'Email',flight:'Flight number (optional)',terminal:'Terminal',notsure:'Not sure',notes:'Notes for the driver (optional)',
   balance:'How will you pay the rest after the ride?',m_card:'Card (automatic)',m_cash:'Cash',sum_car:'Car',sum_total:'Ride total',sum_dep:'Deposit today (35%)',sum_bal:'Balance after the ride',
   agree:'I agree to the booking policy: my deposit is refunded only if I cancel at least 48 hours before pickup. I authorize charging the card I use today for the remaining balance (if I choose card) and for any tip I choose after the ride.',
   smsok:'Text me my booking confirmation and ride updates (optional). Msg frequency varies, about 1–4 messages per booking. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. See our <a href="/privacy" target="_blank">Privacy Policy</a> and <a href="/terms" target="_blank">SMS Terms</a>.',
   pay:'Pay deposit',secure:'Secure checkout by Stripe · card details never touch our site',
-  how_e:'How it works',how_h:'Three steps to a calm airport day.',how1_t:'Enter your address',how1:'Rides to or from Logan only — anywhere in Greater Boston, Rhode Island and Southern New Hampshire.',how2_t:'See your fixed price',how2:'Comfort or XL, side by side with an Uber estimate. No surge, ever.',how3_t:'Reserve with 35%',how3:'Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.',
+  how_e:'How it works',how_h:'Three steps to a calm airport day.',how1_t:'Enter your address',how1:'Rides to or from Logan only — anywhere in Greater Boston, Rhode Island and Southern New Hampshire.',how2_t:'See your fixed price',how2:'Comfort or XL, side by side with other ride apps. No surge, ever.',how3_t:'Reserve with 35%',how3:'Pay the rest after the ride. Full deposit refund if you cancel 48h+ ahead.',
   promo_e:'From our family',promo_p:'Arriving for something special? Portraits, families and events — captured beautifully across Boston, Rhode Island and New Hampshire.',
   foot_p:'Private rides between Boston Logan International Airport and Greater Boston, Rhode Island and Southern New Hampshire. Scheduled rides only.',policy_h:'Booking policy',pol1:'A 35% deposit secures your ride. Cancel 48 hours or more before pickup for a full deposit refund; within 48 hours the deposit is non-refundable.',pol2:'The balance is due after the ride by card (charged automatically to the card on file), cash, Zelle, Cash App or Venmo.',
   cancelled:'Payment was cancelled — nothing was charged.',phone1:'Ridden with us before? Your mobile (optional)',welcome:'Welcome back, {n}! We filled in your details — you can change anything.',rt_q:'Want to book the return trip too?',rt_no:'No, one way',rt_yes:'Yes · 10% off',rt_date:'Return date',rt_flight:'Return flight number (optional)',rt_loading:'Calculating the return price…',rt_price:'Return ride: {r} · Both rides {s} − 10% = <b>{t}</b>',sum_out:'Outbound ride',sum_ret:'Return ride',sum_disc:'Round-trip discount (10%)',sum_total_rt:'Total (both rides)',e_ret_time:'Please choose a return time after your first ride ends.',e_ret_quote:'Please wait for the return price, or choose "No, one way".',contact:'Questions? Text us at ',
   e_addr:'Please choose your address from the suggestions list.',e_out:'Sorry — we only drive between Logan Airport and Greater Boston, Rhode Island and Southern New Hampshire. Please try another address.',e_airport:'That address is the airport itself. Please enter the other end of your trip.',
   e_time:'Please choose a pickup at least {h} hours from now.',e_pax:'More than 4 passengers? Please choose XL.',e_contact:'Please check your name, mobile phone and email.',e_agree:'Please accept the booking policy to continue.',e_server:'Something went wrong. Please try again in a moment.',e_expired:'Your price expired. Please check prices again.',e_slow:'Too many requests — please wait a minute.'},
- pt:{nav_book:'Reservar',inst_t:'Instale o app Logan Private Car',inst_s:'Reserve sua próxima corrida para o aeroporto em dois toques.',inst_go:'Instalar',ios_h:'Adicione o app à Tela de Início',ios_1:'Toque no botão Compartilhar',ios_2:'Role para baixo e toque em <b>Adicionar à Tela de Início</b>',ios_3:'Toque em <b>Adicionar</b> — o ícone do Logan Private Car aparece junto com os seus outros apps',ios_ok:'Entendi',eyebrow:'Boston Logan · Transfer particular',h1:'Sua corrida particular <em>de e para</em> o Logan.',lead:'Preço fixo, combinado antes, agendado com antecedência — e abaixo da Uber.',t1:'Preço fixo · sem tarifa dinâmica',t2:'Comfort ou XL até 7',t3:'Cancelamento grátis até 48h',
+ pt:{nav_book:'Reservar',inst_t:'Instale o app Logan Private Car',inst_s:'Reserve sua próxima corrida para o aeroporto em dois toques.',inst_go:'Instalar',ios_h:'Adicione o app à Tela de Início',ios_1:'Toque no botão Compartilhar',ios_2:'Role para baixo e toque em <b>Adicionar à Tela de Início</b>',ios_3:'Toque em <b>Adicionar</b> — o ícone do Logan Private Car aparece junto com os seus outros apps',ios_ok:'Entendi',eyebrow:'Boston Logan · Transfer particular',h1:'Sua corrida particular <em>de e para</em> o Logan.',lead:'Preço fixo, combinado antes, agendado com antecedência — e abaixo dos aplicativos de corrida.',t1:'Preço fixo · sem tarifa dinâmica',t2:'Comfort ou XL até 7',t3:'Cancelamento grátis até 48h',
   step1:'Sua viagem',step2:'Escolha o carro',step3:'Seus dados',to:'Para o Logan',from:'Do Logan',pickup:'Endereço de embarque',dropoff:'Endereço de destino',addr_ph:'Comece a digitar seu endereço…',air_to:'Destino',air_from:'Embarque',airport:'Aeroporto Internacional Logan de Boston (BOS)',
   date:'Data',time:'Horário de embarque',time_from:'Horário de embarque no Logan',pax:'Passageiros',bags:'Malas',see:'Ver preços',area_note:'Fazemos apenas viagens entre o Aeroporto Logan e a Grande Boston, Rhode Island e o sul de New Hampshire.',
-  comfort_d:'Sedã confortável · até 4 passageiros',xl_d:'SUV espaçoso · até 7 passageiros',fixed:'preço fixo',save:'Economize ~',comp_note:'*Preços da Uber estimados para a mesma viagem. Os valores reais variam.',uber_c:'Uber Comfort',uber_x:'Uber XL',
+  comfort_d:'Sedã confortável · até 4 passageiros',xl_d:'SUV espaçoso · até 7 passageiros',fixed:'preço fixo',save:'Economize ~',comp_note:'*Preço estimado de outros aplicativos para a mesma viagem. Os valores reais variam.',uber_c:'Outros apps',uber_x:'Outros apps',
   continue:'Continuar',back:'Voltar',name:'Nome completo',phone:'Celular',email:'E-mail',flight:'Número do voo (opcional)',terminal:'Terminal',notsure:'Não sei',notes:'Observações para o motorista (opcional)',
   balance:'Como você vai pagar o restante depois da corrida?',m_card:'Cartão (automático)',m_cash:'Dinheiro',sum_car:'Carro',sum_total:'Total da corrida',sum_dep:'Sinal hoje (35%)',sum_bal:'Restante após a corrida',
   agree:'Concordo com a política: o sinal só é devolvido se eu cancelar com pelo menos 48 horas de antecedência. Autorizo cobrar no cartão que eu usar hoje o restante da corrida (se eu escolher cartão) e a gorjeta que eu escolher depois da viagem.',
   smsok:'Quero receber por SMS a confirmação da reserva e avisos da corrida (opcional). Frequência variável, cerca de 1 a 4 mensagens por reserva. Podem ser cobradas tarifas de mensagem e dados. Responda STOP para cancelar e HELP para ajuda. Veja a <a href="/privacy" target="_blank">Política de Privacidade</a> e os <a href="/terms" target="_blank">Termos de SMS</a>.',
   pay:'Pagar sinal',secure:'Pagamento seguro pelo Stripe · os dados do cartão não passam pelo nosso site',
-  how_e:'Como funciona',how_h:'Três passos para um dia de aeroporto tranquilo.',how1_t:'Digite seu endereço',how1:'Somente viagens de ou para o Logan — em toda a Grande Boston, Rhode Island e o sul de New Hampshire.',how2_t:'Veja seu preço fixo',how2:'Comfort ou XL, lado a lado com uma estimativa da Uber. Sem tarifa dinâmica.',how3_t:'Reserve com 35%',how3:'Pague o resto depois da corrida. Devolução total do sinal cancelando com 48h ou mais.',
+  how_e:'Como funciona',how_h:'Três passos para um dia de aeroporto tranquilo.',how1_t:'Digite seu endereço',how1:'Somente viagens de ou para o Logan — em toda a Grande Boston, Rhode Island e o sul de New Hampshire.',how2_t:'Veja seu preço fixo',how2:'Comfort ou XL, lado a lado com outros aplicativos. Sem tarifa dinâmica.',how3_t:'Reserve com 35%',how3:'Pague o resto depois da corrida. Devolução total do sinal cancelando com 48h ou mais.',
   promo_e:'Da nossa família',promo_p:'Chegando para algo especial? Retratos, famílias e eventos — registrados com carinho em Boston, Rhode Island e New Hampshire.',
   foot_p:'Corridas particulares entre o Aeroporto Internacional Logan e a Grande Boston, Rhode Island e o sul de New Hampshire. Somente com agendamento.',policy_h:'Política de reserva',pol1:'Um sinal de 35% garante sua corrida. Cancelando com 48 horas ou mais de antecedência, o sinal é devolvido; com menos de 48 horas, o sinal não é devolvido.',pol2:'O restante é pago depois da corrida: cartão (cobrado automaticamente no cartão cadastrado), dinheiro, Zelle, Cash App ou Venmo.',
   cancelled:'O pagamento foi cancelado — nada foi cobrado.',phone1:'Já viajou com a gente? Seu celular (opcional)',welcome:'Bem-vindo de volta, {n}! Preenchemos seus dados — você pode mudar o que quiser.',rt_q:'Quer agendar a volta também?',rt_no:'Não, só a ida',rt_yes:'Sim · 10% de desconto',rt_date:'Data da volta',rt_flight:'Número do voo da volta (opcional)',rt_loading:'Calculando o preço da volta…',rt_price:'Volta: {r} · As duas corridas {s} − 10% = <b>{t}</b>',sum_out:'Corrida de ida',sum_ret:'Corrida de volta',sum_disc:'Desconto ida e volta (10%)',sum_total_rt:'Total (as duas corridas)',e_ret_time:'Escolha um horário de volta depois do fim da primeira corrida.',e_ret_quote:'Aguarde o preço da volta ou escolha "Não, só a ida".',contact:'Dúvidas? Mande mensagem para ',
@@ -554,10 +554,10 @@ $('seeBtn').addEventListener('click',function(){
   }).catch(function(e){ busy(btn,false); showErr('err1', t(e.message==='slow'?'e_slow':'e_server')); });
 });
 
-// Comparação honesta: só Uber estimada; selo de economia só se a diferença for de $3 ou mais
+// Comparação sem citar nomes: preço estimado de outros apps riscado; selo de economia só se a diferença for de $3 ou mais
 function vsHtml(our, uber, label){
   var save=uber-our;
-  return '<span>'+t(label)+'* ~'+money(uber)+'</span>'+(save>=(CFG.minSave||3)?'<span class="save">'+t('save')+money(save)+'</span>':'');
+  return '<span>'+t(label)+'* <s>'+money(uber)+'</s></span>'+(save>=(CFG.minSave||3)?'<span class="save">'+t('save')+money(save)+'</span>':'');
 }
 function renderQuote(){
   var q=S.quote; if(!q) return;
